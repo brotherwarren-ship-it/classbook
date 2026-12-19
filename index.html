@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1014">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Classbook</title>
+<meta name="claude:search" content="A dark, tablet-first teacher's planner. The home screen is a weekly school timetable; tapping a lesson opens a classroom seating plan where pupils can be tapped for effort, notes, reminders, strengths and marks. Includes a mark book with quick score entry, schedulable reminders and backups. Similar to a digital teacher planner or class register.">
+<style>
+:root{--bg:#0e1014;--p1:#171a21;--p2:#1f232c;--p3:#2c3240;--tx:#eef0f4;--mu:#9aa3b2;--ac:#5aa9ff;--ok:#43c06a;--warn:#ffb020;--bad:#ff5d5d;--r:12px;--tap:52px;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--tx);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font:inherit;color:inherit;touch-action:manipulation}
+button{background:var(--p2);border:1px solid var(--p3);border-radius:10px;min-height:var(--tap);padding:0 16px;cursor:pointer}
+button:active{transform:scale(.97)}
+button.pri{background:var(--ac);color:#06121f;border-color:var(--ac);font-weight:600}
+button.ghost{background:transparent}
+button.on{background:var(--ac);color:#06121f;border-color:var(--ac)}
+button.danger{border-color:var(--bad);color:var(--bad)}
+button:disabled{opacity:.4}
+input,textarea,select{color:var(--tx);background:var(--p1);border:1px solid var(--p3);border-radius:10px;min-height:var(--tap);padding:10px 12px;width:100%}
+textarea{min-height:110px;resize:vertical}
+label{display:block;margin:10px 0 4px;color:var(--mu);font-size:14px}
+h2{font-size:20px;margin:4px 0 10px}h3{font-size:17px;margin:14px 0 8px}
+#top{position:sticky;top:0;z-index:20;display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--p1);border-bottom:1px solid var(--p3)}
+#top .title{font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#top .clock{color:var(--mu);font-variant-numeric:tabular-nums;margin-right:4px}
+.badge{display:inline-block;min-width:22px;padding:0 6px;border-radius:11px;background:var(--bad);color:#fff;font-size:13px;line-height:22px;text-align:center;margin-left:6px}
+main{padding:12px;max-width:1600px;margin:0 auto}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.muted{color:var(--mu)}.small{font-size:13px}
+.chip{min-height:44px;padding:0 14px;border-radius:22px}
+.card{background:var(--p1);border:1px solid var(--p3);border-radius:var(--r);padding:12px;margin-bottom:12px}
+.list>div{padding:10px 0;border-bottom:1px solid var(--p3)}
+.list>div:last-child{border-bottom:none}
+/* week */
+.week{display:grid;grid-template-columns:58px repeat(5,minmax(0,1fr));gap:4px}
+.wh{background:var(--p1);border-radius:10px;padding:6px 8px;text-align:left;min-height:var(--tap);display:block;width:100%}
+.wh.today{box-shadow:inset 0 0 0 2px var(--ac)}
+.ev{font-size:12px;color:var(--warn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev.report{color:#ff8fb1}
+.wt{color:var(--mu);font-size:12px;padding:4px 2px;text-align:right}
+.ws{border-radius:10px;padding:6px 10px;background:var(--p1);border:1px solid var(--p3);border-left:7px solid var(--yc,var(--p3));min-height:64px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;width:100%}
+.ws b{font-size:19px}
+.ws.nc{background:transparent;border:1px dashed var(--p3);color:var(--mu)}
+.ws.now{box-shadow:0 0 0 3px var(--ac)}
+.thin{min-height:20px;padding:1px 8px;font-size:12px;color:var(--mu);border-radius:6px;background:var(--p1);opacity:.75;display:flex;align-items:center}
+.closed{display:flex;align-items:center;justify-content:center;color:var(--mu);border-radius:10px;text-align:center;padding:8px;background:repeating-linear-gradient(135deg,var(--p1) 0 12px,var(--bg) 12px 24px)}
+/* room */
+.room{display:grid;grid-template-columns:1fr 1fr 22px 1fr 1fr 64px;gap:12px 8px}
+.desk{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#3c4a2e;padding:4px;border-radius:10px}
+.seat{min-height:86px;border-radius:8px;background:var(--p2);border:2px solid transparent;padding:6px;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;text-align:left;font-size:15px;overflow:hidden;width:100%}
+.seat .nm{font-weight:600;line-height:1.15;word-break:break-word}
+.seat .bd{display:flex;gap:4px;flex-wrap:wrap;font-size:11px}
+.seat .bd span{padding:1px 5px;border-radius:5px;background:var(--p3)}
+.seat.empty{background:transparent;border:2px dashed #55623f;color:var(--mu)}
+.seat.teach{background:#2b2f22;color:var(--mu);justify-content:center;align-items:center;grid-column:span 2}
+.seat.sel{border-color:var(--ac);box-shadow:0 0 0 3px var(--ac)}
+.seat[data-e="1"]{background:#5a1f22;border-color:var(--bad)}
+.seat[data-e="2"]{background:#5a3a12;border-color:#fb8c00}
+.seat[data-e="3"]{background:#4d4614;border-color:#fdd835}
+.seat[data-e="5"]{background:#183f26;border-color:var(--ok)}
+.seat[data-e="0"]{opacity:.45;text-decoration:line-through}
+.demo{grid-column:6;border-radius:10px;background:#28323f;border:1px solid var(--p3);writing-mode:vertical-rl;display:flex;align-items:center;justify-content:center;font-weight:600;letter-spacing:.05em;min-height:0;padding:8px 0}
+.front{grid-column:1 / -1;text-align:center;color:var(--mu);font-size:13px;border-top:2px solid var(--p3);padding-top:6px}
+.tray{display:flex;gap:6px;flex-wrap:wrap}
+.pal button{min-width:96px}
+.e1{color:var(--bad)}.e2{color:#fb8c00}.e3{color:#fdd835}.e4{color:var(--mu)}.e5{color:var(--ok)}
+.flag{color:var(--bad);font-weight:700}
+/* tables */
+.tbl{overflow:auto;max-height:calc(100vh - 190px);border:1px solid var(--p3);border-radius:var(--r)}
+table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
+th,td{padding:0;border-bottom:1px solid var(--p3);border-right:1px solid var(--p3);text-align:center;background:var(--p1)}
+th{position:sticky;top:0;z-index:2;background:var(--p2);padding:6px 10px;font-weight:600}
+td:first-child,th:first-child{position:sticky;left:0;z-index:1;text-align:left;padding:6px 10px;background:var(--p2)}
+th:first-child{z-index:3}
+td button{width:100%;min-width:70px;border:none;border-radius:0;background:transparent}
+/* dialogs */
+dialog{background:var(--p1);color:var(--tx);border:1px solid var(--p3);border-radius:16px;padding:16px;width:min(720px,96vw);max-height:92vh;overflow:auto}
+dialog.side{margin:0 0 0 auto;height:100vh;max-height:100vh;border-radius:16px 0 0 16px;width:min(620px,100vw)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+#alerts{position:fixed;top:72px;right:12px;z-index:50;display:flex;flex-direction:column;gap:8px;width:min(460px,94vw)}
+.alert{background:#2a2410;border:2px solid var(--warn);border-radius:14px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--p3);padding:12px 18px;border-radius:12px;z-index:60;display:none}
+#lock{position:fixed;inset:0;background:var(--bg);z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.keypad{display:grid;grid-template-columns:repeat(3,96px);gap:10px}
+.keypad button{min-height:72px;font-size:26px}
+.big{font-size:30px;font-weight:700}
+@media (max-width:820px){.room{grid-template-columns:1fr 1fr 10px 1fr 1fr 40px}.seat{min-height:72px;font-size:13px}}
+</style>
+</head>
+<body>
+<div id="top"></div>
+<main id="main"></main>
+<div id="alerts"></div>
+<div id="toast"></div>
+<div id="lock"></div>
+<script>
+'use strict';
+/* ===== Classbook — Phase 1. Zero dependencies. Data lives only in this browser (IndexedDB). ===== */
+const APP_VERSION='1.0.0';
+const SCHEMA=1; // bump + add a MIGRATIONS entry whenever the stored data shape changes
+
+/* ---------- helpers ---------- */
+const $=(s,r=document)=>r.querySelector(s);
+function h(tag,attrs,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{})){if(v==null||v===false)continue;if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k==='class')e.className=v;else if(k==='style'&&typeof v==='object'){for(const[sk,sv]of Object.entries(v))sk.startsWith('--')?e.style.setProperty(sk,sv):e.style[sk]=sv}else if(k==='value')e.value=v;else e.setAttribute(k,v===true?'':v)}for(const c of kids.flat(9)){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseYmd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const hm=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const at=(d,t)=>{const[H,M]=t.split(':').map(Number);const x=new Date(d);x.setHours(H,M,0,0);return x};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const midnight=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const fmtDay=d=>`${DAYS[d.getDay()]} ${d.getDate()} ${d.toLocaleString('en-GB',{month:'short'})}`;
+const fmtDT=d=>`${fmtDay(d)} ${hm(d)}`;
+const esc=s=>String(s??'');
+function toast(msg,ms=2500){const t=$('#toast');t.textContent=msg;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',ms)}
+const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode(...u8.subarray(i,i+0x8000));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const rand=n=>crypto.getRandomValues(new Uint8Array(n));
+
+/* ---------- school configuration (Thomas Mills 2026–28) ---------- */
+const SCHOOL={
+ bells:[
+  {id:'BR',label:'Briefing',s:'08:45',e:'08:55',type:'briefing'},
+  {id:'RA',label:'Registration',s:'08:55',e:'09:25',type:'reg'},
+  {id:'P1',label:'P1',s:'09:25',e:'10:15',type:'period',n:1},
+  {id:'P2',label:'P2',s:'10:15',e:'11:05',type:'period',n:2},
+  {id:'BK',label:'Break',s:'11:05',e:'11:20',type:'break'},
+  {id:'P3',label:'P3',s:'11:20',e:'12:10',type:'period',n:3},
+  {id:'P4',label:'P4',s:'12:10',e:'13:00',type:'period',n:4},
+  {id:'LU',label:'Lunch',s:'13:00',e:'13:55',type:'lunch'},
+  {id:'RP',label:'PM registration',s:'13:55',e:'14:05',type:'reg'},
+  {id:'P5',label:'P5',s:'14:05',e:'14:55',type:'period',n:5},
+  {id:'P6',label:'P6',s:'14:55',e:'15:45',type:'period',n:6}],
+ briefingDays:[1,3,5],
+ terms:[ // days pupils attend
+  {name:'Autumn 2026',from:'2026-09-03',to:'2026-12-18'},
+  {name:'Spring 2027',from:'2027-01-05',to:'2027-03-25'},
+  {name:'Summer 2027',from:'2027-04-12',to:'2027-07-21'},
+  {name:'Autumn 2027 (provisional)',from:'2027-09-06',to:'2027-12-17'},
+  {name:'Spring 2028 (provisional)',from:'2028-01-05',to:'2028-03-30'},
+  {name:'Summer 2028 (provisional)',from:'2028-04-18',to:'2028-07-21'}],
+ closures:[
+  {from:'2026-10-23',to:'2026-10-23',label:'Staff professional day'},
+  {from:'2026-10-26',to:'2026-10-30',label:'Half term'},
+  {from:'2027-02-12',to:'2027-02-12',label:'Staff professional day'},
+  {from:'2027-02-15',to:'2027-02-19',label:'Half term'},
+  {from:'2027-05-03',to:'2027-05-03',label:'Bank holiday'},
+  {from:'2027-05-31',to:'2027-06-04',label:'Half term'},
+  {from:'2027-10-25',to:'2027-10-29',label:'Half term'},
+  {from:'2028-02-14',to:'2028-02-18',label:'Half term'},
+  {from:'2028-05-01',to:'2028-05-01',label:'Bank holiday'},
+  {from:'2028-05-29',to:'2028-06-02',label:'Half term'}],
+ events:[{"d":"2026-09-01","t":"Staff Professional Day (1 of 5)","k":"closed"},{"d":"2026-09-02","t":"Staff Professional Day (2 of 5)","k":"closed"},{"d":"2026-09-03","t":"Term begins for all pupils","k":"event"},{"d":"2026-09-03","t":"Vancols School Photographer – Year 7 and Year 12","k":"event"},{"d":"2026-09-04","t":"Year 7 Freshers Fayre – Main Hall, 1.15pm","k":"event"},{"d":"2026-09-04","t":"3 Weeks of base line testing begins for Year 7","k":"event"},{"d":"2026-09-05","t":"Mills Grammar School Association Summer Reunion and AGM","k":"event"},{"d":"2026-09-07","t":"Week of House Meeting","k":"meeting"},{"d":"2026-09-07","t":"Departmental Meeting this week (1)","k":"meeting"},{"d":"2026-09-09","t":"Quality Assurance Meeting (1)","k":"meeting"},{"d":"2026-09-10","t":"LVI Parents/Tutors Evening","k":"evening"},{"d":"2026-09-11","t":"Quality Improvement (RJ)","k":"event"},{"d":"2026-09-14","t":"Staff Professional Development Meeting this week (1)","k":"meeting"},{"d":"2026-09-15","t":"Friends AGM: Library 6.00pm","k":"event"},{"d":"2026-09-17","t":"Vancols School Photographer","k":"event"},{"d":"2026-09-17","t":"“Supporting Parents to Help their Children with GCSE Exams”","k":"evening"},{"d":"2026-09-18","t":"Holocaust Educational Trust - Year 11 Historians","k":"event"},{"d":"2026-09-21","t":"Open Week","k":"event"},{"d":"2026-09-24","t":"Open Evening","k":"evening"},{"d":"2026-09-25","t":"European Day of Languages","k":"event"},{"d":"2026-09-25","t":"Year 11, LVI and UVI Progress Reports (1) begin","k":"report"},{"d":"2026-09-26","t":"Duke of Edinburgh’s Bronze Award – Introduction Day (Year 9)","k":"event"},{"d":"2026-09-26","t":"Duke of Edinburgh’s Silver Award – Practice Planning (Year 10)","k":"event"},{"d":"2026-09-28","t":"Year 7 Church and Town visits this week","k":"event"},{"d":"2026-09-28","t":"Pastoral Meeting (1)","k":"meeting"},{"d":"2026-09-29","t":"Heads of Department Meeting","k":"meeting"},{"d":"2026-09-30","t":"House Assembly","k":"event"},{"d":"2026-09-30","t":"Upper School Council Meeting","k":"meeting"},{"d":"2026-09-01","t":"Sep/Oct Teachers Professional Development Conversations to take place","month":true,"k":"event"},{"d":"2026-10-01","t":"House Assembly","k":"event"},{"d":"2026-10-02","t":"House Assembly","k":"event"},{"d":"2026-10-05","t":"Year 7 Church and Town visits this week","k":"event"},{"d":"2026-10-05","t":"Quality Improvement this week","k":"event"},{"d":"2026-10-05","t":"Subject Professional Development Meeting /Professional Learning","k":"meeting"},{"d":"2026-10-05","t":"Conversations (1)","k":"event"},{"d":"2026-10-06","t":"Trustees’ Standards Committee Meeting 4.15pm","k":"meeting"},{"d":"2026-10-07","t":"Harvest Festival / Lower School Council Meeting","k":"meeting"},{"d":"2026-10-07","t":"Senior Mathematics Challenge","k":"event"},{"d":"2026-10-08","t":"Harvest Festival","k":"event"},{"d":"2026-10-09","t":"Duke of Edinburgh’s Award Silver Practice Expedition (Year 10) departs","k":"event"},{"d":"2026-10-12","t":"Governance Week","k":"event"},{"d":"2026-10-12","t":"Duke of Edinburgh’s Award Silver Practice Expedition (Year 10) returns","k":"event"},{"d":"2026-10-13","t":"Trustees’ Finance and Premises Committee Meeting 4.15pm","k":"meeting"},{"d":"2026-10-13","t":"Careers Fair, Year 11 Information Evening and Year 10 Work Experience Information Evening","k":"evening"},{"d":"2026-10-14","t":"Visit from - Theatre for Schools","k":"event"},{"d":"2026-10-14","t":"VI Form Forum Meeting / Year 7 Forum Meeting","k":"meeting"},{"d":"2026-10-14","t":"Safeguarding Update Meeting (1)","k":"meeting"},{"d":"2026-10-15","t":"UVI Subject Teachers Meeting","k":"meeting"},{"d":"2026-10-16","t":"VI Art and Photography trip to London","k":"event"},{"d":"2026-10-16","t":"Years 9 and 10 Progress Reports (1) begin","k":"report"},{"d":"2026-10-16","t":"Year 11, LVI and UVI Progress Reports (1) issued","k":"report"},{"d":"2026-10-19","t":"Book Week","k":"event"},{"d":"2026-10-19","t":"Quality Improvement this week","k":"event"},{"d":"2026-10-20","t":"Flu Vaccinations for Years 7 to 11","k":"event"},{"d":"2026-10-20","t":"Academy Trust Meeting 6.00pm","k":"meeting"},{"d":"2026-10-21","t":"SEN Department Link Meeting","k":"meeting"},{"d":"2026-10-21","t":"Duke of Edinburgh Awards Evening","k":"evening"},{"d":"2026-10-22","t":"Years 7 and 8 Progress Reports (1) begin","k":"report"},{"d":"2026-10-22","t":"Safety Committee Meeting","k":"meeting"},{"d":"2026-10-22","t":"Musical Concert","k":"event"},{"d":"2026-10-23","t":"Staff Professional Day (3 of 5)","k":"closed"},{"d":"2026-10-01","t":"Year 10 GCSE Drama Component 1 Assessment – Commences","month":true,"k":"exam"},{"d":"2026-10-01","t":"A Level and AS PE Trip to Essex University (tbc)","month":true,"k":"event"},{"d":"2026-10-01","t":"Sixth Form Taster Day for Year 11 pupils (tbc)","month":true,"k":"event"},{"d":"2026-11-02","t":"Deadline for Professional Development Conversations for all teachers Sixth Form External GCSE exams begin Year 11 Assessment Week Week of rehearsals for School Production Heads of Department Meeting","k":"meeting"},{"d":"2026-11-03","t":"Pastoral Meeting (2) / Trustees’ Training 5.00pm","k":"meeting"},{"d":"2026-11-04","t":"Quality Assurance Meeting (2)","k":"meeting"},{"d":"2026-11-05","t":"Year 11 Parents Evening","k":"evening"},{"d":"2026-11-09","t":"Week of House Meetings","k":"meeting"},{"d":"2026-11-09","t":"Departmental Meeting this week (2)","k":"meeting"},{"d":"2026-11-10","t":"Tercentenary Trust Meeting","k":"meeting"},{"d":"2026-11-11","t":"Remembrance Day – 2 minutes silence 11.00 am","k":"event"},{"d":"2026-11-11","t":"Sixth Form External GCSE exams end","k":"exam"},{"d":"2026-11-11","t":"Upper School Production – “Wizard of Oz”","k":"event"},{"d":"2026-11-12","t":"Upper School Production – “Wizard of Oz”","k":"event"},{"d":"2026-11-13","t":"Years 9 and 10 Progress Reports (1) issued","k":"report"},{"d":"2026-11-13","t":"Upper School Production – “Wizard of Oz”","k":"event"},{"d":"2026-11-14","t":"Year 12 Art and Photography trip to Paris departs","k":"event"},{"d":"2026-11-16","t":"Departmental Meeting this week (3)","k":"meeting"},{"d":"2026-11-16","t":"VI Assessment Week","k":"exam"},{"d":"2026-11-16","t":"Inter-House Cross Country this week","k":"event"},{"d":"2026-11-16","t":"Trustees’ Audit and Risk Working Group Meeting 10.00am","k":"meeting"},{"d":"2026-11-16","t":"Safeguarding Update Meeting (2)","k":"meeting"},{"d":"2026-11-17","t":"Flu Vaccinations for Years 7 to 11 – Catch up visit","k":"event"},{"d":"2026-11-17","t":"Year 12 Art and Photography trip to Paris returns","k":"event"},{"d":"2026-11-18","t":"Quality Improvement (RJ)","k":"event"},{"d":"2026-11-18","t":"Upper School Council Meeting","k":"meeting"},{"d":"2026-11-19","t":"Sixth Form Open Evening","k":"evening"},{"d":"2026-11-20","t":"Year 11, LVI and UVI Progress Reports (2) begin","k":"report"},{"d":"2026-11-20","t":"Years 7 and 8 Progress Reports (1) issued","k":"report"},{"d":"2026-11-23","t":"Annual Scholastic Book Fair Week","k":"event"},{"d":"2026-11-23","t":"Staff Professional Development Meeting (2)","k":"meeting"},{"d":"2026-11-24","t":"Year 8 Trip to see ‘Cinderella’ Pantomime 1.30pm","k":"event"},{"d":"2026-11-24","t":"Years 7-11 and Year 13 Tutors/Parents Evening - Online","k":"evening"},{"d":"2026-11-24","t":"Trustees’ Standards Committee Meeting 4.15pm","k":"meeting"},{"d":"2026-11-25","t":"House Assembly","k":"event"},{"d":"2026-11-25","t":"Lower School Council Meeting","k":"meeting"},{"d":"2026-11-26","t":"House Assembly","k":"event"},{"d":"2026-11-27","t":"House Assembly","k":"event"},{"d":"2026-11-30","t":"Quality Improvement this week","k":"event"},{"d":"2026-11-01","t":"w/b 16th Nov, Anti-Bullying week","month":true,"k":"event"},{"d":"2026-11-01","t":"Sport House Matches this month","month":true,"k":"event"},{"d":"2026-12-01","t":"Subject Professional Development Meeting (2)","k":"meeting"},{"d":"2026-12-01","t":"Trustees’ Finance and Premises Committee Meeting 4.15pm","k":"meeting"},{"d":"2026-12-02","t":"VI Form Forum Meeting","k":"meeting"},{"d":"2026-12-02","t":"Year 7 Forum Meeting","k":"meeting"},{"d":"2026-12-02","t":"Ski Trip information evening","k":"event"},{"d":"2026-12-03","t":"LVI Subject Teachers Meeting","k":"meeting"},{"d":"2026-12-07","t":"Year 11 Art Preparatory Exam","k":"exam"},{"d":"2026-12-08","t":"Academy Trust Meeting 6.00pm","k":"meeting"},{"d":"2026-12-10","t":"Awards Evening","k":"evening"},{"d":"2026-12-11","t":"Year 11, LVI and UVI Progress Reports (2) issued","k":"report"},{"d":"2026-12-14","t":"ABRSM Music Exams","k":"exam"},{"d":"2026-12-15","t":"School Christmas Lunch","k":"event"},{"d":"2026-12-16","t":"Rehearsals for Christmas Concert","k":"event"},{"d":"2026-12-17","t":"Christmas Concert","k":"event"},{"d":"2026-12-18","t":"Christmas Assemblies","k":"event"},{"d":"2026-12-18","t":"School Term ends","k":"event"},{"d":"2026-12-01","t":"Sport House Matches continued this month","month":true,"k":"event"},{"d":"2026-12-01","t":"Trip to ESNEFT Careers Fair (tbc)","month":true,"k":"event"},{"d":"2027-01-04","t":"Staff Professional Day (4 of 5)","k":"closed"},{"d":"2027-01-05","t":"Term begins for students","k":"event"},{"d":"2027-01-05","t":"Departmental Meeting this week (4)","k":"meeting"},{"d":"2027-01-08","t":"Thomas Mills Day","k":"event"},{"d":"2027-01-08","t":"Years 9 and 10 Progress Reports (2) begin","k":"report"},{"d":"2027-01-09","t":"Duke of Edinburgh’s Award Gold Assessed Planning – all day (Years 12 & 13)","k":"event"},{"d":"2027-01-11","t":"Departmental Meeting this week (5)","k":"meeting"},{"d":"2027-01-11","t":"Quality Improvement this week","k":"event"},{"d":"2027-01-11","t":"Year 11 Final Preparatory Exams begin","k":"exam"},{"d":"2027-01-12","t":"AGM of Academy Trust 6.00 pm","k":"event"},{"d":"2027-01-14","t":"Safety Committee Meeting","k":"meeting"},{"d":"2027-01-18","t":"UVI Art and Photography preparatory exams this week","k":"exam"},{"d":"2027-01-18","t":"Quality Improvement this week","k":"event"},{"d":"2027-01-18","t":"Week of House Meeting","k":"meeting"},{"d":"2027-01-18","t":"Week of Music Competition heats","k":"event"},{"d":"2027-01-18","t":"Pastoral Meeting (3)","k":"meeting"},{"d":"2027-01-19","t":"Trustees’ Standards Committee Meeting 4.15pm","k":"meeting"},{"d":"2027-01-20","t":"Lower School Council Meeting","k":"meeting"},{"d":"2027-01-20","t":"Quality Assurance Meeting (3)","k":"meeting"},{"d":"2027-01-22","t":"Year 11 Final Preparatory Exams end","k":"exam"},{"d":"2027-01-25","t":"UVI Final Preparatory Exams begin","k":"exam"},{"d":"2027-01-25","t":"Week of GCSE Music Performance Exams","k":"exam"},{"d":"2027-01-25","t":"Year 11 trip to ‘GCSE Science Live Day’ at the Regent, Ipswich","k":"event"},{"d":"2027-01-26","t":"Trustees’ Finance and Premises Committee Meeting 4.15pm","k":"meeting"},{"d":"2027-01-27","t":"Intermediate Mathematics Challenge","k":"event"},{"d":"2027-01-27","t":"Upper School Council Meeting","k":"meeting"},{"d":"2027-01-29","t":"UVI Final Preparatory Exams end","k":"exam"},{"d":"2027-01-29","t":"Years 7 and 8 Progress Reports (2) begin","k":"report"},{"d":"2027-01-29","t":"Years 9 and 10 Progress Reports (2) issued","k":"report"},{"d":"2027-01-30","t":"Duke of Edinburgh’s Award Bronze Training – all day (Year 9)","k":"event"},{"d":"2027-01-30","t":"Duke of Edinburgh’s Award Silver Assessed Planning – all day (Year 10)","k":"event"},{"d":"2027-01-01","t":"w/b 11th Jan - Year 12 Geography Coastal Fieldtrip to Covehithe and Southwold","month":true,"k":"event"},{"d":"2027-01-01","t":"Book mastermind – School heats this month for students in Years 7-9","month":true,"k":"event"},{"d":"2027-02-01","t":"Governance Week","k":"event"},{"d":"2027-02-02","t":"Year 11 Preparatory Results Day","k":"event"},{"d":"2027-02-02","t":"Academy Trust Meeting 6.00pm","k":"meeting"},{"d":"2027-02-03","t":"House Assembly","k":"event"},{"d":"2027-02-03","t":"VI Form Forum Meeting","k":"meeting"},{"d":"2027-02-03","t":"Year 7 Forum Meeting","k":"meeting"},{"d":"2027-02-04","t":"House Assembly","k":"event"},{"d":"2027-02-04","t":"Year 11 Parents Evening","k":"evening"},{"d":"2027-02-05","t":"House Assembly","k":"event"},{"d":"2027-02-05","t":"Year 8 Geography Fieldtrip to London","k":"event"},{"d":"2027-02-08","t":"Deadline for applications to TMHS Sixth Form for Year 11 students","k":"event"},{"d":"2027-02-08","t":"National Apprenticeship week","k":"event"},{"d":"2027-02-08","t":"Week of House Meeting","k":"meeting"},{"d":"2027-02-08","t":"Quality Improvement this week","k":"event"},{"d":"2027-02-09","t":"Year 11 Art trip to London","k":"event"},{"d":"2027-02-09","t":"Trustees’ Training 5.00pm","k":"event"},{"d":"2027-02-11","t":"Year 7 Class Singing Competition (Period 6)","k":"event"},{"d":"2027-02-11","t":"UVI Parents Evening","k":"evening"},{"d":"2027-02-12","t":"Year 11 and UVI Reports begin","k":"report"},{"d":"2027-02-12","t":"Staff Professional Day (5 of 5)","k":"closed"},{"d":"2027-02-22","t":"Departmental Meeting this week (6)","k":"meeting"},{"d":"2027-02-22","t":"Week of Year 11 Sixth Form Discussions","k":"event"},{"d":"2027-02-22","t":"Heads of Department Meeting","k":"meeting"},{"d":"2027-02-23","t":"Pastoral Meeting (4)","k":"meeting"},{"d":"2027-02-24","t":"SEN Department Link Meeting","k":"meeting"},{"d":"2027-02-25","t":"Lower School Drama Production","k":"event"},{"d":"2027-02-26","t":"Years 7 and 8 Progress Reports (2) issued","k":"report"},{"d":"2027-02-26","t":"Lower School Drama Production","k":"event"},{"d":"2027-02-27","t":"Michael Sims Memorial Fund Meeting","k":"meeting"},{"d":"2027-02-01","t":"LVI Drama Component 1 Devising Assessment (tbc)","month":true,"k":"exam"},{"d":"2027-02-01","t":"UVI History Coursework deadline this month","month":true,"k":"event"},{"d":"2027-03-01","t":"Departmental Meeting this week (7)","k":"meeting"},{"d":"2027-03-01","t":"Week of Year 8 Courses Assemblies","k":"event"},{"d":"2027-03-01","t":"Quality Improvement this week","k":"event"},{"d":"2027-03-01","t":"LVI Assessment week","k":"exam"},{"d":"2027-03-01","t":"Week of Year 11 GCSE Food Preparation and Nutritional Practical Exams National Careers week Trustees’ Audit and Risk Working Group Meeting 10.00am","k":"meeting"},{"d":"2027-03-02","t":"Tercentenary Trust Meeting","k":"meeting"},{"d":"2027-03-03","t":"Vancols Leavers photographs / Upper School Council","k":"event"},{"d":"2027-03-04","t":"Music Competition Winners Concert / World Book Day","k":"event"},{"d":"2027-03-05","t":"LVI Progress Reports (3) begin","k":"report"},{"d":"2027-03-09","t":"Trustees’ Standards Committee Meeting 4.15pm","k":"meeting"},{"d":"2027-03-10","t":"Lower School Council Meeting","k":"meeting"},{"d":"2027-03-11","t":"Year 8 Options Evening","k":"evening"},{"d":"2027-03-15","t":"Quality Improvement this week","k":"event"},{"d":"2027-03-15","t":"Easter Concert Rehearsals","k":"event"},{"d":"2027-03-16","t":"Safeguarding Update Meeting (3)","k":"meeting"},{"d":"2027-03-16","t":"Trustees’ Finance and Premises Committee Meeting 4.15pm","k":"meeting"},{"d":"2027-03-16","t":"Easter Concert","k":"event"},{"d":"2027-03-17","t":"VI Form Forum Meeting / Year 7 Forum Meeting","k":"meeting"},{"d":"2027-03-17","t":"Quality Assurance Meeting (4)","k":"meeting"},{"d":"2027-03-18","t":"Year 8 Parents Evening","k":"evening"},{"d":"2027-03-19","t":"House Assembly","k":"event"},{"d":"2027-03-19","t":"Charity Day","k":"event"},{"d":"2027-03-22","t":"Week of House Meeting","k":"meeting"},{"d":"2027-03-22","t":"Friends of Thomas Mills Cabaret Evening","k":"evening"},{"d":"2027-03-23","t":"ABRSM Music Exams","k":"exam"},{"d":"2027-03-23","t":"Academy Trust Meeting 6.00pm","k":"meeting"},{"d":"2027-03-25","t":"Year 11 and UVI Reports issued","k":"report"},{"d":"2027-03-25","t":"LVI Progress Reports (3) issued","k":"report"},{"d":"2027-03-25","t":"School Term ends for students","k":"event"},{"d":"2027-03-27","t":"School Ski Trip leaves","k":"event"},{"d":"2027-03-01","t":"w/b 15th March - Year 12 Geography Fieldtrip – Changing Spaces","month":true,"k":"event"},{"d":"2027-03-01","t":"Year 7 Class Poetry Performance and Recital Competition this month","month":true,"k":"event"},{"d":"2027-03-01","t":"GCSE PE Moderation / Sport House Matches this month","month":true,"k":"event"},{"d":"2027-03-01","t":"GCSE and A Level Music Composition Coursework to be submitted this month","month":true,"k":"event"},{"d":"2027-04-03","t":"School Ski Trip returns","k":"event"},{"d":"2027-04-12","t":"Term begins for students","k":"event"},{"d":"2027-04-12","t":"Year 9 Assessment Week","k":"exam"},{"d":"2027-04-12","t":"Half term of Lesson Observations","k":"event"},{"d":"2027-04-12","t":"Staff Meeting 4.00pm","k":"meeting"},{"d":"2027-04-15","t":"LVI Parents Evening","k":"evening"},{"d":"2027-04-17","t":"Duke of Edinburgh’s Award Bronze Training Expedition (Year 9) departs","k":"event"},{"d":"2027-04-18","t":"Duke of Edinburgh’s Award Bronze Training Expedition (Year 9) returns","k":"event"},{"d":"2027-04-20","t":"Safeguarding Update Meeting (4)","k":"meeting"},{"d":"2027-04-21","t":"House Assembly","k":"event"},{"d":"2027-04-22","t":"House Assembly","k":"event"},{"d":"2027-04-22","t":"GCSE Art Exam","k":"exam"},{"d":"2027-04-23","t":"House Assembly","k":"event"},{"d":"2027-04-23","t":"GCSE Art Exam","k":"exam"},{"d":"2027-04-26","t":"Week of VI form Parent/Tutor reviews","k":"event"},{"d":"2027-04-26","t":"Quality Improvement this week","k":"event"},{"d":"2027-04-27","t":"Heads of Department Meeting","k":"meeting"},{"d":"2027-04-27","t":"Junior Mathematics Challenge","k":"event"},{"d":"2027-04-27","t":"Trustees’ Training 5.00pm","k":"event"},{"d":"2027-04-28","t":"A-Level Art Exam","k":"exam"},{"d":"2027-04-28","t":"Upper School Council Meeting","k":"meeting"},{"d":"2027-04-29","t":"A-Level Art Exam","k":"exam"},{"d":"2027-04-29","t":"VI Form Forum Meeting","k":"meeting"},{"d":"2027-04-29","t":"Year 7 Forum Meeting","k":"meeting"},{"d":"2027-04-29","t":"Year 9 Parents Evening","k":"evening"},{"d":"2027-04-30","t":"A-Level Art Exam","k":"exam"},{"d":"2027-04-01","t":"April/May A Level PE Moderation","month":true,"k":"event"},{"d":"2027-04-01","t":"Mar/April Year 11 and Year 13 Drama Component 2 Assessment (tbc)","month":true,"k":"exam"},{"d":"2027-04-01","t":"April/May GCSE and A Level Language Orals","month":true,"k":"event"},{"d":"2027-04-01","t":"Drama Trip: INK Festival (tbc)","month":true,"k":"event"},{"d":"2027-05-03","t":"Bank Holiday","k":"closed"},{"d":"2027-05-04","t":"Years 7-10 and LVI End of Year Reports begin","k":"report"},{"d":"2027-05-04","t":"Trustees’ Standards Committee Meeting 4.15pm","k":"meeting"},{"d":"2027-05-05","t":"A-Level Photography Exam","k":"exam"},{"d":"2027-05-05","t":"Lower School Council Meeting","k":"meeting"},{"d":"2027-05-05","t":"Pastoral Meeting (5)","k":"meeting"},{"d":"2027-05-06","t":"A-Level Photography Exam","k":"exam"},{"d":"2027-05-07","t":"A-Level Photography Exam","k":"exam"},{"d":"2027-05-07","t":"Book Mastermind Finals","k":"event"},{"d":"2027-05-10","t":"Governance Week","k":"event"},{"d":"2027-05-10","t":"Quality Improvement this week","k":"event"},{"d":"2027-05-10","t":"Primary School visits begin","k":"event"},{"d":"2027-05-10","t":"GCSE Exams begin","k":"exam"},{"d":"2027-05-10","t":"A Level Exams begin","k":"exam"},{"d":"2027-05-11","t":"Trustees’ Finance and Premises Committee Meeting 4.15pm","k":"meeting"},{"d":"2027-05-12","t":"Quality Assurance Meeting (5)","k":"meeting"},{"d":"2027-05-14","t":"Duke of Edinburgh’s Award Silver Assessed Expedition (Year 10) departs","k":"event"},{"d":"2027-05-17","t":"Duke of Edinburgh’s Award Silver Assessed Expedition (Year 10) returns","k":"event"},{"d":"2027-05-18","t":"Academy Trust Meeting 6.00pm","k":"meeting"},{"d":"2027-05-19","t":"SEN Department Link Meeting","k":"meeting"},{"d":"2027-05-20","t":"Year 10 Parents Evening","k":"evening"},{"d":"2027-05-25","t":"Year 12 Careers Development Morning","k":"event"},{"d":"2027-05-26","t":"Year 10 Languages trip to Paris departs","k":"event"},{"d":"2027-05-30","t":"Year 10 Languages trip to Paris returns","k":"event"},{"d":"2027-05-01","t":"April/May GCSE and A Level Language Orals","month":true,"k":"event"},{"d":"2027-05-01","t":"April/May A Level PE Moderation","month":true,"k":"event"},{"d":"2027-05-01","t":"Book Mastermind Finals this month","month":true,"k":"event"},{"d":"2027-05-01","t":"Election of New School Officials this month","month":true,"k":"event"},{"d":"2027-05-01","t":"Sixth Form Leadership Training this month","month":true,"k":"event"},{"d":"2027-06-07","t":"Week of House Meeting","k":"meeting"},{"d":"2027-06-09","t":"Bronze Duke of Edinburgh Information Evening","k":"evening"},{"d":"2027-06-10","t":"Safety Committee Meeting","k":"meeting"},{"d":"2027-06-10","t":"Activities week trip meetings for parents","k":"event"},{"d":"2027-06-11","t":"Additional transition day for invited Year 6 students","k":"event"},{"d":"2027-06-12","t":"Michael Sims Memorial Fund Meeting","k":"meeting"},{"d":"2027-06-12","t":"Duke of Edinburgh’s Award Bronze Assessed Planning – all day (Year 9)","k":"event"},{"d":"2027-06-14","t":"Week of Year 10 GCSE Food Preparation and Nutritional Practical Exams LVI exams begin this week Primary School Curriculum Enrichment Day (1) Trustees’ Audit and Risk Working Group Meeting 10.00am Subject Professional Development Meeting (3)","k":"meeting"},{"d":"2027-06-15","t":"LVI visit to UCAS Discovery Day at University of Suffolk","k":"event"},{"d":"2027-06-15","t":"Tercentenary Trust Meeting","k":"meeting"},{"d":"2027-06-15","t":"Art and Photography Exhibition – A Level 4.30pm to 7.30pm","k":"event"},{"d":"2027-06-16","t":"Upper School Council Meeting","k":"meeting"},{"d":"2027-06-17","t":"Year 7 Parents Evening","k":"evening"},{"d":"2027-06-18","t":"GCSE examinations finish","k":"exam"},{"d":"2027-06-18","t":"Battle of the Book Worms/Year 11 Prom / Sixth Form Leavers’ Ball","k":"event"},{"d":"2027-06-19","t":"Duke of Edinburgh’s Award Bronze Assessed Expedition (Year 9) departs","k":"event"},{"d":"2027-06-20","t":"Duke of Edinburgh’s Award Bronze Assessed Expedition (Year 9) returns","k":"event"},{"d":"2027-06-21","t":"LVI Joiners Day","k":"event"},{"d":"2027-06-21","t":"Year 10 Preparatory Exams begin","k":"exam"},{"d":"2027-06-21","t":"Year 12 Preparatory Photography Exam","k":"exam"},{"d":"2027-06-22","t":"A Level examinations finish","k":"exam"},{"d":"2027-06-23","t":"Contingency end day for GCSE and/or GCE examinations","k":"exam"},{"d":"2027-06-23","t":"House Assembly / Lower School Council Meeting","k":"meeting"},{"d":"2027-06-23","t":"Primary School Curriculum Enrichment Day (2)","k":"event"},{"d":"2027-06-24","t":"House Assembly / Summer Arts Festival","k":"event"},{"d":"2027-06-25","t":"House Assembly","k":"event"},{"d":"2027-06-28","t":"Year 12 Geography Residential Fieldtrip – Peak District departs","k":"event"},{"d":"2027-06-28","t":"Year 10 Preparatory Exams end","k":"exam"},{"d":"2027-06-28","t":"ABRSM Music Exams","k":"exam"},{"d":"2027-06-29","t":"ABRSM Music Exams / Trustees’ Standards Committee Meeting 4.15pm","k":"meeting"},{"d":"2027-06-30","t":"New Intake Evening","k":"evening"},{"d":"2027-06-01","t":"w/b 7th June - Year 9 GCSE Geography Fieldtrip to Southwold","month":true,"k":"event"},{"d":"2027-06-01","t":"w/b 14th June – Year 10 Geography trip to Ipswich Waterfront","month":true,"k":"event"},{"d":"2027-06-01","t":"Year 10 Mock GCSE PE Practical Moderation this month","month":true,"k":"event"},{"d":"2027-06-01","t":"Year 7 History Castle Trips this month","month":true,"k":"event"},{"d":"2027-06-01","t":"Year 8 History Trips to Parham Airfield this month","month":true,"k":"event"},{"d":"2027-06-01","t":"Higher Education Evening for Parents this month","month":true,"k":"evening"},{"d":"2027-06-01","t":"Library event – Inter-school Carnegie Battle of the Books ceremony tbc","month":true,"k":"event"},{"d":"2027-07-01","t":"New Intake Day","k":"event"},{"d":"2027-07-01","t":"Year 12 Geography Residential Fieldtrip – Peak District returns","k":"event"},{"d":"2027-07-02","t":"Primary School Curriculum Enrichment Day (3)","k":"event"},{"d":"2027-07-05","t":"Activities Week (Years 7-9)","k":"event"},{"d":"2027-07-05","t":"Year 12 Work Experience Week / Year 10 Work Experience Week","k":"event"},{"d":"2027-07-05","t":"Duke of Edinburgh’s Award Gold Practice and Assessed Expeditions depart","k":"event"},{"d":"2027-07-06","t":"Trustees’ Finance and Premises Committee Meeting 4.15pm","k":"meeting"},{"d":"2027-07-09","t":"Duke of Edinburgh’s Award Gold Practice and Assessed Expeditions Return","k":"event"},{"d":"2027-07-12","t":"Sport House Matches this week","k":"event"},{"d":"2027-07-13","t":"Academy Trust Meeting 6.00pm","k":"meeting"},{"d":"2027-07-14","t":"LVI Results Day (tbc)","k":"event"},{"d":"2027-07-14","t":"Year 10 Work Experience Review (9.00 – 10.15 am)","k":"event"},{"d":"2027-07-14","t":"Professional Learning Conversation (3)","k":"event"},{"d":"2027-07-15","t":"Sports Day","k":"event"},{"d":"2027-07-15","t":"LVI Parents Review Evening","k":"evening"},{"d":"2027-07-16","t":"Year 9 Business & Enterprise event","k":"event"},{"d":"2027-07-19","t":"Library Event – Comicon","k":"event"},{"d":"2027-07-20","t":"Sports Day Contingency Day","k":"event"},{"d":"2027-07-21","t":"Final Assemblies","k":"event"},{"d":"2027-07-21","t":"School term ends for students","k":"event"},{"d":"2027-07-01","t":"Years 7-10 and LVI Annual Reports Issued this month","month":true,"k":"report"},{"d":"2027-07-01","t":"w/b 19th July, Year 7 and 8 Shakespeare recital this week (date tbc)","month":true,"k":"event"},{"d":"2027-07-01","t":"12th August – A Level results day","month":true,"k":"event"},{"d":"2027-07-01","t":"19th August – GCSE results day","month":true,"k":"event"}],
+ policies:[
+  ['Homework','https://thomasmills.suffolk.sch.uk/wp-content/uploads/2023/07/Homework-Policy.pdf'],
+  ['Behaviour and Exclusion','https://thomasmills.suffolk.sch.uk/wp-content/uploads/2026/07/21-Behaviour-and-Exclusion-Policy-.pdf'],
+  ['Teaching and Learning','https://thomasmills.suffolk.sch.uk/wp-content/uploads/2026/06/74-Teaching-and-Learning-Policy.pdf'],
+  ['SEND Policy','https://thomasmills.suffolk.sch.uk/wp-content/uploads/2026/10/20-SEND-policy.pdf'],
+  ['SEND Information Report 2026','https://thomasmills.suffolk.sch.uk/wp-content/uploads/2026/09/SEND-Information-Report-September-2026.pdf'],
+  ['Data Protection','https://thomasmills.suffolk.sch.uk/wp-content/uploads/2026/06/96-Data-Protection.pdf'],
+  ['Retention Schedule','https://thomasmills.suffolk.sch.uk/wp-content/uploads/2023/03/Records-Management-for-Schools-2015.pdf'],
+  ['AI Policy','https://thomasmills.suffolk.sch.uk/wp-content/uploads/2026/09/98-AI-Policy-and-Procedures.pdf'],
+  ['Use of Technology','https://thomasmills.suffolk.sch.uk/wp-content/uploads/2025/06/53-Use-of-Technology-Policy.pdf'],
+  ['School calendar','https://thomasmills.suffolk.sch.uk/information/school-calendar/']]
+};
+const TT_JAN27={Mon:['11L2','11L2','12C1','12C1','13C2','7L1'],Tue:['7R2','','10R3','10R3','12B2','12B2'],Wed:['13C2','','','8R2','','12C2'],Thu:['12C1','13C1','','','10L1','10L1'],Fri:['11R1','11R1','10R1','10R1','13C1','13C1']};
+const SCALES={EDSM:['E-','E','E+','D-','D','D+','S-','S','S+','M-','M','M+'],GCSE:['1','2','3','4','5','6','7','8','9'],AE:['U','E','D','C','B','A'],ASTAR:['U','E','D','C','B','A','A*']};
+const scaleFor=y=>y<=8?'EDSM':y<=11?'GCSE':y==12?'AE':'ASTAR';
+const EFFORT=['Absent','V.poor','Poor','Fair','Good','Excellent']; // index = stored value; 4 (Good) is the default
+const PAPER={'Buff':'Bf','Peach':'Pch','Lilac':'Lil','Sky blue':'SBlu','Royal blue':'RBlu'};
+const PAPERCOL={'Buff':'#d9c08c','Peach':'#ffb89a','Lilac':'#c8a2ff','Sky blue':'#7fd0ff','Royal blue':'#4169e1'};
+const YC={7:'#4fc3f7',8:'#81c784',9:'#ffb74d',10:'#f06292',11:'#ba68c8',12:'#4db6ac',13:'#ffd54f'};
+const TOPICS={
+ KS3:['Particles','Atoms & elements','Reactions','Acids & alkalis','Energy','Forces','Electricity','Cells','Ecosystems','Practical skills','Maths skills','Extended writing'],
+ GCSE:['Atomic structure','Bonding','Quantitative chemistry','Chemical changes','Energy changes','Rates','Organic','Analysis','Atmosphere','Resources','Required practicals','Calculations','Exam technique'],
+ ALEVEL:['Physical','Inorganic','Organic','Practical endorsement','Maths for chemistry','Independent study','Exam technique']};
+const topicSet=y=>y<=8?'KS3':y<=11?'GCSE':'ALEVEL';
+const BANK=['Excellent contribution','Great practical work','Improved focus today','Needs to show working','Off task — spoken to','Missing equipment','Homework not handed in','Needs support with calculations','Praise postcard','Contact home'];
+const REM_TEXT=['Check homework','Speak to','Praise','Return book','Email parent','Chase missing work'];
+
+/* ---------- state + storage ---------- */
+function freshState(){return{
+ meta:{schema:SCHEMA,created:new Date().toISOString(),lastBackup:null,lastImport:null},
+ settings:{teacher:'AWA',tutor:'11AWa',bells:SCHOOL.bells,briefingDays:SCHOOL.briefingDays,terms:SCHOOL.terms,closures:SCHOOL.closures,codeMap:{},lock:{pinHash:null,salt:null,credId:null,idleMin:10},retentionDays:365},
+ timetables:[{id:'tt-2027-01',from:'2027-01-05',grid:TT_JAN27}],
+ layouts:{default:{rows:4,desks:4,seats:2,aisleAfter:2,teacher:{row:3,desk:1},demo:true}},
+ classes:{},pupils:{},seating:{},lessons:{},comments:[],commentBank:BANK.slice(),sw:{},reminders:[],markbook:{}}}
+const MIGRATIONS={/* e.g. 2:s=>{ s.homework=[] } */};
+function migrate(s){s.meta=s.meta||{};let v=s.meta.schema||1;while(v<SCHEMA){v++;MIGRATIONS[v]&&MIGRATIONS[v](s)}s.meta.schema=SCHEMA;const f=freshState();for(const k in f)if(!(k in s))s[k]=f[k];for(const k in f.settings)if(!(k in s.settings))s.settings[k]=f.settings[k];return s}
+
+const DB={db:null,mem:false,
+ open(){return new Promise(res=>{try{const r=indexedDB.open('classbook',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{this.db=r.result;res()};r.onerror=()=>{this.mem=true;res()}}catch{this.mem=true;res()}})},
+ getAll(){if(this.mem)return Promise.resolve({});return new Promise((res,rej)=>{const out={};const c=this.db.transaction('kv').objectStore('kv').openCursor();c.onsuccess=()=>{const k=c.result;if(k){out[k.key]=k.value;k.continue()}else res(out)};c.onerror=()=>rej(c.error)})},
+ putMany(o){if(this.mem)return Promise.resolve();return new Promise((res,rej)=>{const t=this.db.transaction('kv','readwrite');const st=t.objectStore('kv');for(const[k,v]of Object.entries(o))st.put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})},
+ clear(){if(this.mem)return Promise.resolve();return new Promise(res=>{const t=this.db.transaction('kv','readwrite');t.objectStore('kv').clear();t.oncomplete=res})}};
+let S;const dirty=new Set();let saveT;
+function save(...keys){keys.forEach(k=>dirty.add(k));clearTimeout(saveT);saveT=setTimeout(flush,250)}
+async function flush(){if(!dirty.size)return;const o={};dirty.forEach(k=>o[k]=S[k]);dirty.clear();try{await DB.putMany(o)}catch(e){toast('Save failed: '+e.message,5000)}}
+function saveAll(){Object.keys(S).forEach(k=>dirty.add(k));return flush()}
+addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+
+/* ---------- calendar + time engine ---------- */
+const inRange=(s,a,b)=>s>=a&&s<=b;
+function closureOn(d){const s=ymd(d);return S.settings.closures.find(c=>inRange(s,c.from,c.to||c.from))}
+function termOn(d){const s=ymd(d);return S.settings.terms.find(t=>inRange(s,t.from,t.to))}
+function isPupilDay(d){const w=d.getDay();return w>0&&w<6&&!!termOn(d)&&!closureOn(d)}
+function offLabel(d){const w=d.getDay();if(w==0||w==6)return'Weekend';const c=closureOn(d);if(c)return c.label;return termOn(d)?'':'Holiday'}
+function ttFor(d){const s=ymd(d);const v=S.timetables.slice().sort((a,b)=>a.from<b.from?1:-1);return v.find(t=>s>=t.from)||v[v.length-1]}
+function clsAt(d,n){const t=ttFor(d);return t?((t.grid[DAYS[d.getDay()]]||[])[n-1]||''):''}
+function daySlots(d){if(!isPupilDay(d))return[];return S.settings.bells.filter(b=>b.type!=='briefing'||S.settings.briefingDays.includes(d.getDay())).map(b=>{const o={...b,date:ymd(d),start:at(d,b.s),end:at(d,b.e)};if(b.type==='period')o.cls=clsAt(d,b.n);return o})}
+function slotsFrom(now,days=28){const out=[];const m0=midnight(now);for(let i=0;i<days;i++)out.push(...daySlots(addDays(m0,i)));return out}
+function blockOf(sl,i){let j=i,k=i;const c=sl[i].cls;while(sl[j+1]&&sl[j+1].type==='period'&&sl[j+1].cls===c&&c&&sl[j+1].date===sl[i].date&&+sl[j+1].start===+sl[j].end)j++;while(sl[k-1]&&sl[k-1].type==='period'&&sl[k-1].cls===c&&c&&sl[k-1].date===sl[i].date&&+sl[k-1].end===+sl[k].start)k--;return{first:sl[k],last:sl[j]}}
+const fmtSlot=s=>`${fmtDay(parseYmd(s.date))} · ${s.label}${s.cls?' '+s.cls:''} · ${hm(s.start)}`;
+function eventsOn(d){const s=ymd(d);return SCHOOL.events.filter(e=>e.d===s&&!e.month)}
+function monthNotes(d){const s=ymd(d).slice(0,7);return SCHOOL.events.filter(e=>e.month&&e.d.startsWith(s))}
+
+/* Reminder timing options, computed live from the timetable */
+function timingOptions(ctx={}){const now=new Date();const sl=slotsFrom(now);const cur=sl.findIndex(s=>s.start<=now&&now<s.end);const curS=sl[cur];const out=[];
+ const add=(key,label,when,detail)=>{if(when&&when>now)out.push({key,label,when,detail:detail||fmtDT(when)})};
+ let blockEnd=now;
+ if(curS&&curS.type==='period'&&curS.cls){const b=blockOf(sl,cur);blockEnd=b.last.end;add('eol','End of this lesson −5 min',new Date(+b.last.end-300000),`${curS.cls} · ${hm(new Date(+b.last.end-300000))}`)}
+ const nl=sl.find(s=>s.type==='period'&&s.cls&&s.start>now&&s.start>=blockEnd);add('next','Next lesson',nl&&nl.start,nl&&fmtSlot(nl));
+ if(ctx.cls){const g=sl.find(s=>s.type==='period'&&s.cls===ctx.cls&&s.start>now&&(curS&&curS.cls===ctx.cls?s.start>=blockEnd:true));add('group',`Next lesson with ${ctx.cls}`,g&&g.start,g&&fmtSlot(g))}
+ const nf=sl.find(s=>s.type==='period'&&!s.cls&&s.start>now);add('free','Next free period',nf&&nf.start,nf&&fmtSlot(nf));
+ for(const[t,l]of[['break','Next break'],['lunch','Next lunch'],['briefing','Next briefing']]){const x=sl.find(s=>s.type===t&&s.start>now);add(t,l,x&&x.start,x&&fmtSlot(x))}
+ const td=sl.filter(s=>s.date===ymd(now)&&s.type==='period');add('eod','End of today',td.length?td[td.length-1].end:null);
+ const fri=ymd(addDays(midnight(now),5-now.getDay()));const wk=sl.filter(s=>s.type==='period'&&s.date<=fri);add('eow','End of the week',wk.length?wk[wk.length-1].end:null);
+ const tm=sl.find(s=>s.date>ymd(now));add('morning','Next school morning',tm&&tm.start);
+ return out}
+
+/* ---------- data access ---------- */
+const P=id=>S.pupils[id];
+const pname=p=>p?`${p.first} ${p.last}`:'?';
+const short=p=>p?`${p.first} ${String(p.last||'').slice(0,1)}`:'?';
+function classPupils(c){return Object.values(S.pupils).filter(p=>!p.archived&&p.classes.includes(c)).sort((a,b)=>(a.last+a.first).localeCompare(b.last+b.first))}
+function yearOf(code){const m=String(code).match(/^\d+/);return m?+m[0]:0}
+function ensureClasses(){for(const t of S.timetables)for(const day of Object.values(t.grid))for(const c of day)if(c&&!S.classes[c])S.classes[c]={code:c,year:yearOf(c),arbor:null,room:''};save('classes')}
+function lessonRec(key,cls){return S.lessons[key]||(S.lessons[key]={cls,eff:{},rec:false,note:'',kit:''})}
+function effortHistory(pid){const p=P(pid);const out=[];for(const[k,l]of Object.entries(S.lessons)){if(!l.rec||!p.classes.concat(p.pastClasses||[]).includes(l.cls))continue;const v=l.eff[pid]??4;out.push({key:k,date:k.split('|')[0],per:k.split('|')[1],cls:l.cls,v})}return out.sort((a,b)=>a.key<b.key?1:-1)}
+function effortFlag(pid){const h=effortHistory(pid).filter(x=>x.v>0).slice(0,3);return h.length===3&&h.every(x=>x.v<=2)}
+function openReminders(f){return S.reminders.filter(r=>!r.done&&(!f||f(r)))}
+function latestScore(pid){let best=null;const p=P(pid);for(const c of p.classes){const mb=S.markbook[c];if(!mb)continue;for(const col of mb.cols){const v=mb.cells[col.id]?.[pid];if(v!=null&&v!==''&&(!best||col.date>best.col.date))best={col,v,cls:c}}}return best}
+const fmtScore=s=>s?(s.col.type==='score'?`${s.v}/${s.col.max}`:s.v):'—';
+
+/* ---------- router ---------- */
+let R={view:'week'};
+function go(st,replace){R=st;history[replace?'replaceState':'pushState'](st,'');render();scrollTo(0,0)}
+addEventListener('popstate',e=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());R=e.state||{view:'week'};render()});
+function render(){renderTop();const m=$('#main');m.innerHTML='';({week:viewWeek,lesson:viewLesson,markbook:viewMarkbook,reminders:viewReminders,settings:viewSettings}[R.view]||viewWeek)(m)}
+function renderTop(){const n=openReminders(r=>new Date(r.due)<=new Date()).length;const t=$('#top');t.innerHTML='';
+ const nb=(v,label,extra)=>h('button',{class:R.view===v?'on':'',onclick:()=>go({view:v})},label,extra);
+ t.append(h('div',{class:'title'},R.view==='lesson'?h('button',{class:'ghost',onclick:()=>history.length>1?history.back():go({view:'week'})},'‹ Week'):'Classbook'),h('span',{class:'clock',id:'clock'},hm(new Date())),
+  h('nav',{class:'row'},nb('week','Week'),nb('markbook','Marks'),nb('reminders','Reminders',n?h('span',{class:'badge'},n):null),nb('settings','⚙')))}
+
+/* ---------- dialogs ---------- */
+function modal(title,body,{side=false,actions=[],onclose}={}){const d=h('dialog',{class:side?'side':''});const close=()=>{d.close()};
+ d.append(h('div',{class:'row',style:{marginBottom:'8px'}},h('h2',{class:'grow',style:{margin:0}},title),h('button',{class:'ghost',onclick:close,'aria-label':'Close'},'✕')),body,actions.length?h('div',{class:'row',style:{marginTop:'14px',justifyContent:'flex-end'}},actions.map(a=>h('button',{class:a.cls||'',onclick:async()=>{const r=await a.fn(d);if(r!==false)close()}},a.label))):'');
+ d.addEventListener('close',()=>{d.remove();onclose&&onclose()});document.body.append(d);d.showModal();return d}
+function confirmBox(msg,yes='Yes'){return new Promise(res=>{let ok=false;modal('Please confirm',h('p',{},msg),{actions:[{label:'Cancel',fn:()=>{}},{label:yes,cls:'pri',fn:()=>{ok=true}}],onclose:()=>res(ok)})})}
+
+/* ---------- WEEK VIEW ---------- */
+function weekStart(d){const x=midnight(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
+function defaultWeek(){const now=new Date();let d=midnight(now);if(d.getDay()===6)d=addDays(d,2);else if(d.getDay()===0)d=addDays(d,1);const ws=weekStart(d);if(![0,1,2,3,4].some(i=>isPupilDay(addDays(ws,i))))for(let i=0;i<150;i++){const x=addDays(d,i);if(isPupilDay(x))return ymd(weekStart(x))}return ymd(ws)}
+function viewWeek(m){const ws=parseYmd(R.week||defaultWeek());const now=new Date();const bells=S.settings.bells;
+ if(!Object.keys(S.pupils).length)m.append(h('div',{class:'card'},h('b',{},'No pupils yet. '),'Import your Arbor export, or load made-up sample data to try things out. ',h('button',{class:'pri',onclick:()=>go({view:'settings'})},'Go to Data')));
+ backupNag(m);
+ m.append(h('div',{class:'row',style:{marginBottom:'8px'}},h('button',{onclick:()=>go({view:'week',week:ymd(addDays(ws,-7))},true)},'‹'),h('div',{class:'grow',style:{textAlign:'center',fontWeight:700}},`Week of ${fmtDay(ws)} ${ws.getFullYear()}`,h('div',{class:'small muted'},(termOn(addDays(ws,2))||{}).name||'')),h('button',{onclick:()=>go({view:'week'},true)},'This week'),h('button',{onclick:()=>go({view:'week',week:ymd(addDays(ws,7))},true)},'›')));
+ const g=h('div',{class:'week',style:{gridTemplateRows:`auto ${bells.map(b=>b.type==='period'?'minmax(70px,auto)':'auto').join(' ')}`}});
+ g.append(h('div'));
+ for(let i=0;i<5;i++){const d=addDays(ws,i);const ev=eventsOn(d);
+  g.append(h('button',{class:'wh'+(ymd(d)===ymd(now)?' today':''),style:{gridColumn:i+2,gridRow:1},onclick:()=>dayEvents(d)},h('div',{style:{fontWeight:700}},fmtDay(d)),ev.slice(0,2).map(e=>h('div',{class:'ev'+(e.k==='report'?' report':'')},e.t)),ev.length>2?h('div',{class:'ev muted'},`+${ev.length-2} more`):null))}
+ bells.forEach((b,bi)=>g.append(h('div',{class:'wt',style:{gridColumn:1,gridRow:bi+2}},b.type==='period'?h('b',{style:{color:'var(--tx)',fontSize:'15px'}},b.label):'',h('div',{},b.s))));
+ for(let i=0;i<5;i++){const d=addDays(ws,i);const col=i+2;
+  if(!isPupilDay(d)){g.append(h('div',{class:'closed',style:{gridColumn:col,gridRow:`2 / span ${bells.length}`}},offLabel(d)));continue}
+  let last=null;
+  bells.forEach((b,bi)=>{const row=bi+2;
+   if(b.type!=='period'){last=null;let txt=b.label;if(b.type==='briefing'&&!S.settings.briefingDays.includes(d.getDay()))txt='';if(b.type==='reg')txt=`${b.label} · ${S.settings.tutor}`;g.append(h('div',{class:'thin',style:{gridColumn:col,gridRow:row}},txt));return}
+   const cls=clsAt(d,b.n);
+   if(last&&cls&&last.cls===cls&&bells[bi-1]&&bells[bi-1].type==='period'){last.span++;last.el.style.gridRow=`${last.row} / span ${last.span}`;last.endB=b;last.upd();return}
+   const st={cls,row,span:1,startB:b,endB:b};
+   const el=h('button',{class:'ws'+(cls?'':' nc'),style:{gridColumn:col,gridRow:row,'--yc':YC[yearOf(cls)]||'var(--p3)'},onclick:()=>go({view:'lesson',date:ymd(d),n:b.n})});
+   st.el=el;st.upd=()=>{const key=`${ymd(d)}|P${st.startB.n}`;const L=S.lessons[key];const s0=at(d,st.startB.s),e0=at(d,st.endB.e);el.classList.toggle('now',now>=s0&&now<e0);const rem=cls?openReminders(r=>r.cls===cls).length:0;el.innerHTML='';el.append(h('b',{},cls||'NC'),h('div',{class:'small muted'},`${st.startB.s}–${st.endB.e}`,S.classes[cls]?.room?` · ${S.classes[cls].room}`:''),h('div',{class:'small'},L?.rec?'✓ effort ':'',L?.note?'✎ ':'',L?.kit?'⚗ ':'',rem?`🔔${rem}`:''))};st.upd();
+   last=cls?st:null;g.append(el)})}
+ m.append(g);
+ const notes=monthNotes(addDays(ws,2));if(notes.length)m.append(h('div',{class:'card small',style:{marginTop:'12px'}},h('b',{},'This month: '),notes.map(n=>n.t).join(' · ')))}
+function dayEvents(d){const ev=eventsOn(d);modal(fmtDay(d)+' '+d.getFullYear(),h('div',{class:'list'},ev.length?ev.map(e=>h('div',{},h('span',{class:'ev'+(e.k==='report'?' report':''),style:{whiteSpace:'normal'}},e.t))):h('div',{class:'muted'},offLabel(d)||'No calendar events.')))}
+function backupNag(m){if(!Object.keys(S.pupils).length)return;const lb=S.meta.lastBackup?new Date(S.meta.lastBackup):null;if(!lb||(Date.now()-lb)>7*864e5)m.append(h('div',{class:'card row',style:{borderColor:'var(--warn)'}},h('div',{class:'grow'},'Backup due — ',lb?`last one ${fmtDay(lb)}.`:'no backup saved yet.'),h('button',{class:'pri',onclick:backupDialog},'Save backup')))}
+
+/* ---------- LESSON VIEW (seating plan) ---------- */
+function lessonCtx(date,n){const d=parseYmd(date);const sl=daySlots(d);const i=sl.findIndex(s=>s.type==='period'&&s.n===n);if(i<0)return null;const b=sl[i].cls?blockOf(sl,i):{first:sl[i],last:sl[i]};return{date,d,cls:sl[i].cls,first:b.first,last:b.last,key:`${date}|P${b.first.n}`,label:b.first.n===b.last.n?`P${b.first.n}`:`P${b.first.n}–${b.last.n}`}}
+let MODE='view',PAINT=1,SEL=null;
+function viewLesson(m){const c=lessonCtx(R.date,R.n);if(!c){m.append(h('p',{},'No lesson here.'));return}
+ if(!c.cls){m.append(h('div',{class:'card'},h('h2',{},`Free period · ${fmtDay(c.d)} ${c.label}`),h('p',{class:'muted'},`${hm(c.first.start)}–${hm(c.last.end)}`),h('button',{class:'pri',onclick:()=>reminderDialog({})},'+ Reminder')));return}
+ const K=S.classes[c.cls]||{year:yearOf(c.cls)};const pupils=classPupils(c.cls);const L=lessonRec(c.key,c.cls);
+ if(!S.seating[c.cls]&&pupils.length)autoSeat(c.cls,pupils,'az'); // first visit: seat A–Z, then rearrange
+ const paper={};pupils.forEach(p=>{if(p.paper)paper[p.paper]=(paper[p.paper]||0)+1});
+ const sen=pupils.filter(p=>p.sen).length;
+ m.append(h('div',{class:'card'},
+  h('div',{class:'row'},h('div',{class:'grow'},h('h2',{style:{margin:0,borderLeft:`8px solid ${YC[K.year]||'#555'}`,paddingLeft:'10px'}},`${c.cls} · ${fmtDay(c.d)} · ${c.label}`),h('div',{class:'muted small'},`${hm(c.first.start)}–${hm(c.last.end)} · ${pupils.length} pupils · SEN ${sen}`,Object.keys(paper).length?' · Paper: '+Object.entries(paper).map(([k,v])=>`${v}${PAPER[k]||k}`).join(', '):'')),
+   h('button',{onclick:()=>reminderDialog({cls:c.cls})},'+ Reminder'),h('button',{onclick:()=>noteDialog(c,L)},L.note?'✎ Note':'Note')),
+  h('div',{class:'row',style:{marginTop:'10px'}},['view','effort','arrange'].map(md=>h('button',{class:MODE===md?'on':'',onclick:()=>{MODE=md;SEL=null;render()}},{view:'Pupils',effort:'Effort',arrange:'Arrange seats'}[md])),
+   h('span',{class:'grow'}),L.rec?h('span',{class:'muted small'},'✓ Effort recorded'):null),
+  MODE==='effort'?h('div',{class:'row pal',style:{marginTop:'10px'}},[5,3,2,1,0].map(v=>h('button',{class:PAINT===v?'on':'',onclick:()=>{PAINT=v;render()}},h('span',{class:'e'+v},EFFORT[v]))),h('button',{class:PAINT===4?'on':'',onclick:()=>{PAINT=4;render()}},'Good (reset)'),h('button',{class:'pri',onclick:()=>{L.rec=true;save('lessons');toast('Effort saved — everyone else is Good');render()}},L.rec?'Saved ✓':'Save: rest are Good'),h('div',{class:'small muted',style:{width:'100%'}},'Pick a level, then tap pupils. Everyone you don\'t tap counts as Good.')):null,
+  MODE==='arrange'?h('div',{class:'row',style:{marginTop:'10px'}},h('div',{class:'small muted grow'},'Tap a pupil, then tap a seat (or another pupil to swap).'),h('button',{onclick:()=>{autoSeat(c.cls,pupils,'az');render()}},'Fill A–Z'),h('button',{onclick:()=>{autoSeat(c.cls,pupils,'rand');render()}},'Shuffle'),h('button',{class:'danger',onclick:async()=>{if(await confirmBox('Clear this seating plan?','Clear')){S.seating[c.cls]={seats:{}};save('seating');render()}}},'Clear')):null));
+ m.append(roomGrid(c,pupils,L));
+ const rem=openReminders(r=>r.cls===c.cls&&!r.pid);if(rem.length)m.append(h('div',{class:'card'},h('h3',{style:{marginTop:0}},'Class reminders'),remList(rem)));
+}
+function seatKeys(Lay){const ks=[];for(let r=Lay.rows-1;r>=0;r--)for(let d=0;d<Lay.desks;d++)for(let s=0;s<Lay.seats;s++)ks.push(`${r}-${d}-${s}`);return ks} // front row first, left to right as you see it
+function isTeacherDesk(Lay,k){const[r,d]=k.split('-').map(Number);return Lay.teacher&&r===Lay.teacher.row&&d===Lay.teacher.desk}
+function seatMap(cls,pupils){const sp=S.seating[cls]||(S.seating[cls]={seats:{}});const ids=new Set(pupils.map(p=>p.id));for(const[k,v]of Object.entries(sp.seats))if(!ids.has(v))delete sp.seats[k];return sp.seats}
+function usableKeys(Lay,n){const all=seatKeys(Lay);const cap=all.length-(Lay.teacher?Lay.seats:0);return all.filter(k=>!isTeacherDesk(Lay,k)||n>cap)}
+function autoSeat(cls,pupils,how){const Lay=S.layouts.default;const list=pupils.slice();if(how==='rand')list.sort(()=>Math.random()-.5);const keys=usableKeys(Lay,pupils.length).slice().reverse().sort((a,b)=>{const[ra,da,sa]=a.split('-').map(Number),[rb,db,sb]=b.split('-').map(Number);return ra-rb||da-db||sa-sb});const seats={};list.forEach((p,i)=>{if(keys[i])seats[keys[i]]=p.id});S.seating[cls]={seats};save('seating')}
+function roomGrid(c,pupils,L){const Lay=S.layouts.default;const seats=seatMap(c.cls,pupils);const usable=new Set(usableKeys(Lay,pupils.length));const g=h('div',{class:'room card'});
+ for(let r=0;r<Lay.rows;r++){for(let d=0;d<Lay.desks;d++){const col=d+1+(d>=Lay.aisleAfter?1:0);const desk=h('div',{class:'desk',style:{gridColumn:col,gridRow:r+1}});
+   if(Lay.teacher&&r===Lay.teacher.row&&d===Lay.teacher.desk&&!usable.has(`${r}-${d}-0`)){desk.append(h('div',{class:'seat teach'},'Your desk'));g.append(desk);continue}
+   for(let s=0;s<Lay.seats;s++){const k=`${r}-${d}-${s}`;desk.append(seatBtn(c,k,seats[k],L))}g.append(desk)}}
+ if(Lay.demo)g.append(h('button',{class:'demo',style:{gridRow:`1 / span ${Lay.rows}`},onclick:()=>kitDialog(c,L)},'⚗ Demo bench · kit'));
+ g.append(h('div',{class:'front',style:{gridRow:Lay.rows+1}},'Front — your view'));
+ const seated=new Set(Object.values(seats));const un=pupils.filter(p=>!seated.has(p.id));
+ if(un.length)g.append(h('div',{style:{gridColumn:'1 / -1'}},h('div',{class:'small muted'},`Not seated (${un.length})`),h('div',{class:'tray'},un.map(p=>h('button',{class:'chip'+(SEL&&SEL.pid===p.id?' on':''),onclick:()=>{if(MODE==='arrange'){SEL={pid:p.id,from:null};render()}else if(MODE==='effort'){paint(c,L,p.id)}else pupilPanel(p.id,c)}},short(p))))));
+ return g}
+function seatBtn(c,k,pid,L){const p=pid&&P(pid);const sel=SEL&&((SEL.from===k)||(!SEL.from&&SEL.pid===pid&&pid));
+ if(!p)return h('button',{class:'seat empty'+(sel?' sel':''),onclick:()=>seatTap(c,k,null,L)},MODE==='arrange'?'+':'');
+ const e=L.eff[pid];const rem=openReminders(r=>r.pid===pid).length;
+ return h('button',{class:'seat'+(sel?' sel':''),'data-e':e==null?'':e,onclick:()=>seatTap(c,k,pid,L)},h('div',{class:'nm'},short(p)),h('div',{class:'bd'},p.sen?h('span',{style:{background:'#6a3fa0'}},p.sen==='E'?'EHCP':'SEN'):null,p.paper&&PAPER[p.paper]?h('span',{style:{background:PAPERCOL[p.paper],color:'#111'}},PAPER[p.paper]):null,e!=null?h('span',{},EFFORT[e]):null,effortFlag(pid)?h('span',{class:'flag'},'⚑'):null,rem?h('span',{},'🔔'+rem):null))}
+function paint(c,L,pid){if(PAINT===4)delete L.eff[pid];else L.eff[pid]=PAINT;L.rec=true;save('lessons');render()}
+function seatTap(c,k,pid,L){
+ if(MODE==='view'){if(pid)pupilPanel(pid,c);return}
+ if(MODE==='effort'){if(pid)paint(c,L,pid);return}
+ const seats=S.seating[c.cls].seats;
+ if(!SEL){if(pid){SEL={pid,from:k};render()}return}
+ if(SEL.from===k){SEL=null;render();return}
+ const moving=SEL.pid,from=SEL.from;const occupant=seats[k];seats[k]=moving;if(from){if(occupant)seats[from]=occupant;else delete seats[from]}else if(occupant){/* occupant goes to tray */}
+ SEL=null;save('seating');render()}
+function noteDialog(c,L){const t=h('textarea',{placeholder:'Lesson note (write with the pen or keyboard)'},L.note||'');modal(`Note · ${c.cls} ${c.label}`,t,{actions:[{label:'Save',cls:'pri',fn:()=>{L.note=t.value.trim();save('lessons');render()}}]})}
+function kitDialog(c,L){const t=h('textarea',{placeholder:'Equipment for this lesson'},L.kit||'');
+ const prev=Object.entries(S.lessons).filter(([k,l])=>l.kit&&k!==c.key&&(l.cls===c.cls||yearOf(l.cls)===yearOf(c.cls))).sort((a,b)=>a[0]<b[0]?1:-1).slice(0,6);
+ modal(`Kit · ${c.cls} ${fmtDay(c.d)} ${c.label}`,h('div',{},t,prev.length?h('div',{},h('h3',{},'Reuse a previous kit list'),h('div',{class:'list'},prev.map(([k,l])=>h('div',{class:'row'},h('div',{class:'grow small'},h('b',{},`${l.cls} · ${k.replace('|',' ')}`),h('div',{style:{whiteSpace:'pre-wrap'}},l.kit)),h('button',{onclick:()=>{t.value=l.kit}},'Use'))))):h('p',{class:'small muted'},'Kit lists you save here are remembered and offered again. Full requisition sheets come in Phase 3.')),{actions:[{label:'Save',cls:'pri',fn:()=>{L.kit=t.value.trim();save('lessons');render()}}]})}
+
+/* ---------- PUPIL PANEL ---------- */
+function pupilPanel(pid,c,tab='overview'){const p=P(pid);if(!p)return;const body=h('div');let cur=tab;
+ const d=modal(pname(p),body,{side:true,onclose:()=>render()});
+ const draw=()=>{body.innerHTML='';const yr=p.year;const ls=latestScore(pid);
+  body.append(h('div',{class:'muted'},`Year ${yr} · ${p.classes.join(', ')}${p.archived?' · left '+p.leftOn:''}`),
+   h('div',{class:'tabs'},[['overview','Overview'],['effort','Effort'],['notes','Notes'],['sw','Strengths'],['scores','Scores'],['rem','Reminders']].map(([k,l])=>h('button',{class:cur===k?'on':'',onclick:()=>{cur=k;draw()}},l))));
+  const sec=h('div');body.append(sec);
+  if(cur==='overview'){const eh=effortHistory(pid);
+   sec.append(h('div',{class:'card'},kv('SEN',p.sen?(p.sen==='E'?'EHCP':'SEN support')+(p.need?' — '+p.need:''):'None recorded'),kv('Coloured paper',p.paper||'—'),kv('Target',p.target||'—'),kv('Latest score',ls?`${fmtScore(ls)} (${ls.col.name})`:'—'),kv('Effort',eh.length?`${effortSummary(eh)}${effortFlag(pid)?' ⚑ 3 low in a row':''}`:'No lessons recorded'),kv('Open reminders',String(openReminders(r=>r.pid===pid).length))),
+    h('div',{class:'row'},h('button',{class:'pri',onclick:()=>reminderDialog({pid,cls:c&&c.cls},draw)},'+ Reminder'),h('button',{onclick:()=>{cur='notes';draw()}},'+ Note'),c?h('div',{class:'row'},[5,4,3,2,1,0].map(v=>{const L=lessonRec(c.key,c.cls);return h('button',{class:L.eff[pid]===v?'on':'',onclick:()=>{if(v===4)delete L.eff[pid];else L.eff[pid]=v;L.rec=true;save('lessons');draw()}},h('span',{class:L.eff[pid]===v?'':'e'+v},EFFORT[v]))})):null))}
+  if(cur==='effort'){const eh=effortHistory(pid);sec.append(h('div',{class:'card'},eh.length?effortSummary(eh):'No lessons recorded yet.'),h('div',{class:'list card'},eh.map(x=>h('div',{class:'row'},h('span',{class:'grow'},`${fmtDay(parseYmd(x.date))} ${x.date.slice(0,4)} · ${x.per} · ${x.cls}`),h('b',{class:'e'+x.v},EFFORT[x.v])))))}
+  if(cur==='notes'){const t=h('textarea',{placeholder:'Comment (pen or keyboard)'});
+   sec.append(t,h('div',{class:'row',style:{margin:'8px 0'}},S.commentBank.map(b=>h('button',{class:'chip',onclick:()=>{t.value=(t.value?t.value.trim()+'. ':'')+b}},b)),h('button',{class:'chip ghost',onclick:editBank},'Edit bank…')),
+    h('button',{class:'pri',onclick:()=>{if(!t.value.trim())return;S.comments.push({id:uid(),pid,date:new Date().toISOString(),cls:c&&c.cls,text:t.value.trim()});save('comments');draw()}},'Save comment'),
+    h('div',{class:'list card',style:{marginTop:'12px'}},S.comments.filter(x=>x.pid===pid).sort((a,b)=>a.date<b.date?1:-1).map(x=>h('div',{class:'row'},h('div',{class:'grow'},h('div',{class:'small muted'},fmtDT(new Date(x.date)),x.cls?' · '+x.cls:''),h('div',{style:{whiteSpace:'pre-wrap'}},x.text)),h('button',{class:'ghost',onclick:async()=>{if(await confirmBox('Delete this comment?','Delete')){S.comments=S.comments.filter(y=>y!==x);save('comments');draw()}}},'🗑')))))}
+  if(cur==='sw'){const rec=S.sw[pid]||(S.sw[pid]={t:{},note:''});const set=TOPICS[topicSet(yr)];
+   sec.append(h('p',{class:'small muted'},'Tap once = strength (green), twice = weakness (red), three times = clear.'),h('div',{class:'row'},set.map(tp=>{const v=rec.t[tp];return h('button',{class:'chip',style:v?{background:v==='s'?'#183f26':'#5a1f22',borderColor:v==='s'?'var(--ok)':'var(--bad)'}:{},onclick:()=>{rec.t[tp]=v==null?'s':v==='s'?'w':undefined;if(!rec.t[tp])delete rec.t[tp];save('sw');draw()}},(v==='s'?'＋ ':v==='w'?'－ ':'')+tp)})),
+    h('label',{},'Note'),h('textarea',{oninput:e=>{rec.note=e.target.value;save('sw')}},rec.note||''))}
+  if(cur==='scores'){const rows=[];for(const cl of p.classes){const mb=S.markbook[cl];if(!mb)continue;mb.cols.forEach(col=>{const v=mb.cells[col.id]?.[pid];rows.push({cl,col,v})})}rows.sort((a,b)=>a.col.date<b.col.date?1:-1);
+   sec.append(h('div',{class:'card'},kv('Target',p.target||'—')),h('div',{class:'list card'},rows.length?rows.map(r=>h('div',{class:'row'},h('span',{class:'grow'},`${r.col.name} · ${r.cl} · ${r.col.date}`),h('b',{},r.v==null||r.v===''?'—':r.col.type==='score'?`${r.v}/${r.col.max}`:r.v))):h('div',{class:'muted'},'No marks yet — add them in Marks.')))}
+  if(cur==='rem'){sec.append(h('button',{class:'pri',onclick:()=>reminderDialog({pid,cls:c&&c.cls},draw)},'+ Reminder'),h('div',{class:'card',style:{marginTop:'10px'}},remList(S.reminders.filter(r=>r.pid===pid&&!r.done),draw)))}
+ };draw()}
+const kv=(k,v)=>h('div',{class:'row',style:{padding:'4px 0'}},h('span',{class:'muted',style:{width:'140px'}},k),h('b',{class:'grow'},v));
+function effortSummary(eh){const v=eh.filter(x=>x.v>0);if(!v.length)return'Only absences recorded';const avg=a=>a.reduce((s,x)=>s+x.v,0)/a.length;const a10=avg(v.slice(0,10));const prev=v.slice(10,20);const tr=prev.length?(a10-avg(prev)>.25?' ↑':a10-avg(prev)<-.25?' ↓':' →'):'';const cnt=[5,4,3,2,1].map(k=>`${EFFORT[k]} ${v.filter(x=>x.v===k).length}`).join(' · ');return`Average ${EFFORT[Math.round(a10)]} (${a10.toFixed(1)}/5)${tr} over last ${Math.min(10,v.length)} — ${cnt}`}
+function editBank(){const t=h('textarea',{style:{minHeight:'220px'}},S.commentBank.join('\n'));modal('Comment bank (one per line)',t,{actions:[{label:'Save',cls:'pri',fn:()=>{S.commentBank=t.value.split('\n').map(s=>s.trim()).filter(Boolean);save('commentBank')}}]})}
+
+/* ---------- REMINDERS ---------- */
+function reminderDialog(ctx,after){const p=ctx.pid&&P(ctx.pid);const t=h('textarea',{placeholder:'What do you need to remember?',style:{minHeight:'80px'}});
+ const body=h('div',{},p?h('div',{class:'muted'},`About ${pname(p)}`):ctx.cls?h('div',{class:'muted'},`For ${ctx.cls}`):null,t,h('div',{class:'row',style:{margin:'8px 0'}},REM_TEXT.map(s=>h('button',{class:'chip',onclick:()=>{t.value=(t.value?t.value+' ':'')+s}},s))),h('h3',{},'When?'));
+ const d=modal('New reminder',body);
+ const opts=timingOptions(ctx);
+ body.append(h('div',{class:'list'},opts.map(o=>h('div',{class:'row'},h('button',{class:'grow',style:{textAlign:'left'},onclick:()=>{addRem(ctx,t.value,o.when,o.label);d.close();after&&after()}},h('b',{},o.label),h('div',{class:'small muted'},o.detail))))),
+  h('h3',{},'Or pick a time'),h('div',{class:'row'},h('input',{type:'datetime-local',id:'rdt',style:{flex:1}}),h('button',{class:'pri',onclick:()=>{const v=$('#rdt',d).value;if(!v)return;addRem(ctx,t.value,new Date(v),'Custom');d.close();after&&after()}},'Set')));
+ if(!opts.length)body.append(h('p',{class:'small muted'},'No school periods in the next four weeks, so only a custom time is available.'))}
+function addRem(ctx,text,when,label){const p=ctx.pid&&P(ctx.pid);text=(text||'').trim()||(p?'Check in with '+short(p):ctx.cls?'Reminder for '+ctx.cls:'Reminder');S.reminders.push({id:uid(),text,pid:ctx.pid||null,cls:ctx.cls||null,due:when.toISOString(),rule:label,created:new Date().toISOString(),done:false,fired:false,snoozes:0});save('reminders');toast(`Reminder set · ${label} · ${fmtDT(when)}`);renderTop()}
+function snoozeDialog(r,after){const ctx={cls:r.cls,pid:r.pid};const opts=timingOptions(ctx).filter(o=>o.key!=='eol'||true);const extra=[[10,'10 minutes'],[60,'1 hour']].map(([m,l])=>({label:l,when:new Date(Date.now()+m*60000),detail:hm(new Date(Date.now()+m*60000))}));
+ const d=modal('Snooze until…',h('div',{class:'list'},[...extra,...opts].map(o=>h('div',{},h('button',{style:{width:'100%',textAlign:'left'},onclick:()=>{r.due=o.when.toISOString();r.fired=false;r.snoozes++;r.rule=o.label;save('reminders');d.close();refreshAlerts();after?after():render()}},h('b',{},o.label),h('div',{class:'small muted'},o.detail))))))}
+function remList(list,after){const re=after||render;if(!list.length)return h('div',{class:'muted'},'Nothing here.');return h('div',{class:'list'},list.sort((a,b)=>a.due<b.due?-1:1).map(r=>{const due=new Date(r.due);const p=r.pid&&P(r.pid);return h('div',{class:'row'},h('div',{class:'grow'},h('b',{},r.text),h('div',{class:'small muted'},`${due<=new Date()&&!r.done?'⚠ due ':''}${fmtDT(due)} · ${r.rule||''}${p?' · '+pname(p):''}${r.cls&&!p?' · '+r.cls:''}${r.snoozes?` · snoozed ×${r.snoozes}`:''}`)),
+  !r.done?h('button',{onclick:()=>snoozeDialog(r,re)},'Snooze'):null,!r.done?h('button',{class:'pri',onclick:()=>{r.done=true;r.doneAt=new Date().toISOString();save('reminders');refreshAlerts();re()}},'Done'):h('span',{class:'muted small'},'done'),h('button',{class:'ghost',onclick:()=>{S.reminders=S.reminders.filter(x=>x!==r);save('reminders');refreshAlerts();re()}},'🗑'))}))}
+function viewReminders(m){const now=new Date();const open=openReminders();m.append(h('div',{class:'row'},h('h2',{class:'grow'},'Reminders'),h('button',{class:'pri',onclick:()=>reminderDialog({},render)},'+ New reminder')),
+ h('div',{class:'card'},h('h3',{style:{marginTop:0}},'Due now'),remList(open.filter(r=>new Date(r.due)<=now))),
+ h('div',{class:'card'},h('h3',{style:{marginTop:0}},'Coming up'),remList(open.filter(r=>new Date(r.due)>now))),
+ h('div',{class:'card'},h('h3',{style:{marginTop:0}},'Recently done'),remList(S.reminders.filter(r=>r.done).sort((a,b)=>(b.doneAt||'')<(a.doneAt||'')?-1:1).slice(0,15))))}
+/* due-reminder engine (runs while the app is open; push arrives in Phase 2) */
+let swReg=null;
+function checkReminders(){const now=new Date();let fired=false;for(const r of S.reminders){if(!r.done&&!r.fired&&new Date(r.due)<=now){r.fired=true;fired=true;notify(r)}}if(fired){save('reminders');refreshAlerts();renderTop()}const ck=$('#clock');if(ck)ck.textContent=hm(now)}
+function notify(r){try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch{}const p=r.pid&&P(r.pid);const body=(p?pname(p)+' — ':r.cls?r.cls+' — ':'')+r.rule;if(document.hidden&&'Notification'in window&&Notification.permission==='granted'){try{swReg?swReg.showNotification(r.text,{body,tag:r.id}):new Notification(r.text,{body,tag:r.id})}catch{}}}
+function refreshAlerts(){const a=$('#alerts');a.innerHTML='';const due=S.reminders.filter(r=>!r.done&&r.fired);due.slice(0,3).forEach(r=>{const p=r.pid&&P(r.pid);a.append(h('div',{class:'alert'},h('b',{},'🔔 '+r.text),h('div',{class:'small muted'},(p?pname(p)+' · ':r.cls?r.cls+' · ':'')+fmtDT(new Date(r.due))),h('div',{class:'row',style:{marginTop:'8px'}},p?h('button',{onclick:()=>pupilPanel(p.id,null,'rem')},'Open'):null,h('button',{onclick:()=>snoozeDialog(r,()=>{refreshAlerts();render()})},'Snooze'),h('button',{class:'pri',onclick:()=>{r.done=true;r.doneAt=new Date().toISOString();save('reminders');refreshAlerts();render()}},'Done'))))});if(due.length>3)a.append(h('button',{onclick:()=>go({view:'reminders'})},`+${due.length-3} more due`))}
+
+/* ---------- MARK BOOK ---------- */
+function viewMarkbook(m){const codes=Object.keys(S.classes).sort((a,b)=>yearOf(a)-yearOf(b)||a.localeCompare(b));const cls=R.cls&&S.classes[R.cls]?R.cls:codes[0];if(!cls){m.append(h('p',{},'No classes.'));return}
+ const mb=S.markbook[cls]||(S.markbook[cls]={cols:[],cells:{}});const sc=scaleFor(yearOf(cls));const pupils=classPupils(cls);
+ m.append(h('div',{class:'row',style:{marginBottom:'10px'}},codes.map(c=>h('button',{class:'chip'+(c===cls?' on':''),style:{borderLeft:`6px solid ${YC[yearOf(c)]}`},onclick:()=>go({view:'markbook',cls:c},true)},c))),
+  h('div',{class:'row',style:{marginBottom:'10px'}},h('h2',{class:'grow',style:{margin:0}},`${cls} mark book `,h('span',{class:'muted small'},`grades: ${sc==='EDSM'?'EDSM':sc==='GCSE'?'9–1':sc==='AE'?'A–E':'A*–E'}`)),h('button',{class:'pri',onclick:()=>colDialog(cls)},'+ Assessment')));
+ if(!pupils.length){m.append(h('p',{class:'muted'},'No pupils in this class yet.'));return}
+ const tb=h('table');const tr=h('tr',{},h('th',{},'Pupil'),h('th',{},'Target'),mb.cols.map(col=>h('th',{},h('button',{class:'ghost',style:{minHeight:'40px',padding:'0 6px'},onclick:()=>colMenu(cls,col)},h('div',{},col.name),h('div',{class:'small muted'},`${col.date}${col.type==='score'?' · /'+col.max:' · grade'}`)))));tb.append(tr);
+ for(const p of pupils){tb.append(h('tr',{},h('td',{},h('button',{class:'ghost',style:{textAlign:'left',minWidth:'170px'},onclick:()=>pupilPanel(p.id,null,'scores')},`${p.last}, ${p.first}`,p.sen?' ●':'')),h('td',{},p.target||'—'),mb.cols.map(col=>{const v=mb.cells[col.id]?.[p.id];return h('td',{},h('button',{onclick:()=>quickEntry(cls,col,p.id)},v==null||v===''?'·':String(v)))})))}
+ m.append(h('div',{class:'tbl'},tb))}
+function colDialog(cls,col){const isNew=!col;col=col||{id:uid(),name:'',date:ymd(new Date()),type:'score',max:50};const sc=scaleFor(yearOf(cls));
+ const n=h('input',{value:col.name,placeholder:'e.g. Topic test: Bonding'}),dt=h('input',{type:'date',value:col.date}),ty=h('select',{},h('option',{value:'score'},'Score out of…'),h('option',{value:'grade'},`Grade (${sc})`)),mx=h('input',{type:'number',inputmode:'numeric',value:col.max});ty.value=col.type;
+ modal(isNew?'New assessment':'Edit assessment',h('div',{},h('label',{},'Name'),n,h('label',{},'Date'),dt,h('label',{},'Type'),ty,h('label',{},'Max mark (for scores)'),mx),{actions:[{label:'Save',cls:'pri',fn:()=>{if(!n.value.trim()){toast('Give it a name');return false}Object.assign(col,{name:n.value.trim(),date:dt.value,type:ty.value,max:+mx.value||0});const mb=S.markbook[cls];if(isNew)mb.cols.push(col);mb.cols.sort((a,b)=>a.date<b.date?-1:1);save('markbook');render()}}]})}
+function colMenu(cls,col){const d=modal(col.name,h('div',{class:'row'},h('button',{class:'pri',onclick:()=>{d.close();quickEntry(cls,col,null)}},'Quick entry (seat order)'),h('button',{onclick:()=>{d.close();colDialog(cls,col)}},'Edit'),h('button',{class:'danger',onclick:async()=>{d.close();if(await confirmBox(`Delete "${col.name}" and all its marks?`,'Delete')){const mb=S.markbook[cls];mb.cols=mb.cols.filter(c=>c!==col);delete mb.cells[col.id];save('markbook');render()}}},'Delete')))}
+function seatOrder(cls){const pupils=classPupils(cls);const seats=seatMap(cls,pupils);const ks=seatKeys(S.layouts.default);const out=ks.map(k=>seats[k]).filter(Boolean).map(P);const seen=new Set(out.map(p=>p.id));return out.concat(pupils.filter(p=>!seen.has(p.id)))}
+function quickEntry(cls,col,startPid){const order=seatOrder(cls);let i=Math.max(0,startPid?order.findIndex(p=>p.id===startPid):0);const mb=S.markbook[cls];const cells=mb.cells[col.id]||(mb.cells[col.id]={});const body=h('div');let buf='';
+ const d=modal(`${col.name} · ${cls}`,body,{onclose:()=>render()});
+ const setv=v=>{if(v===''||v==null)delete cells[order[i].id];else cells[order[i].id]=v;save('markbook')};
+ const next=()=>{if(i<order.length-1){i++;buf='';draw()}else d.close()};
+ const draw=()=>{const p=order[i];const v=cells[p.id];body.innerHTML='';
+  body.append(h('div',{class:'muted'},`${i+1} of ${order.length} · seat order`),h('div',{class:'big'},pname(p)),h('div',{class:'muted'},`Target ${p.target||'—'}`),h('div',{class:'big',style:{margin:'10px 0',color:'var(--ac)'}},col.type==='score'?`${buf||v||'—'} / ${col.max}`:(v||'—')));
+  if(col.type==='score'){body.append(h('div',{class:'keypad'},['1','2','3','4','5','6','7','8','9','.','0','⌫'].map(k=>h('button',{onclick:()=>{buf=k==='⌫'?buf.slice(0,-1):(buf+k);draw()}},k))),h('div',{class:'row',style:{marginTop:'12px'}},h('button',{onclick:()=>{if(i>0){i--;buf='';draw()}}},'‹ Back'),h('button',{onclick:()=>{setv('');buf='';draw()}},'Clear'),h('button',{onclick:next},'Skip'),h('button',{class:'pri',onclick:()=>{if(buf!==''){const n=+buf;if(col.max&&n>col.max){toast(`Max is ${col.max}`);return}setv(n)}next()}},'Save & next ›')))}
+  else{body.append(h('div',{class:'row'},SCALES[scaleFor(yearOf(cls))].map(g=>h('button',{class:v===g?'on':'',style:{minWidth:'72px',fontSize:'20px'},onclick:()=>{setv(g);next()}},g))),h('div',{class:'row',style:{marginTop:'12px'}},h('button',{onclick:()=>{if(i>0){i--;draw()}}},'‹ Back'),h('button',{onclick:()=>{setv('');draw()}},'Clear'),h('button',{onclick:next},'Skip ›')))}};draw()}
+
+/* ---------- ARBOR IMPORT (xlsx/csv, no libraries) ---------- */
+async function unzip(buf){const dv=new DataView(buf);let e=buf.byteLength-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw Error('This is not an .xlsx file');const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const files={};
+ for(let i=0;i<n;i++){const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);files[new TextDecoder().decode(new Uint8Array(buf,p+46,nl))]={method,csize,off};p+=46+nl+xl+cl}
+ return{async text(name){const f=files[name];if(!f)return null;const lnl=dv.getUint16(f.off+26,true),lxl=dv.getUint16(f.off+28,true);const data=new Uint8Array(buf,f.off+30+lnl+lxl,f.csize);let out=data;if(f.method===8){out=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())}return new TextDecoder().decode(out)}}}
+const colIdx=ref=>{let n=0;for(const ch of ref.replace(/\d+/g,''))n=n*26+ch.charCodeAt(0)-64;return n-1};
+async function readXlsx(buf){const z=await unzip(buf);const X=t=>new DOMParser().parseFromString(t,'application/xml');const ss=[];const sst=await z.text('xl/sharedStrings.xml');if(sst)for(const si of X(sst).getElementsByTagName('si'))ss.push([...si.getElementsByTagName('t')].map(t=>t.textContent).join(''));
+ let sheet='xl/worksheets/sheet1.xml';try{const wb=X(await z.text('xl/workbook.xml'));const rid=wb.getElementsByTagName('sheet')[0].getAttribute('r:id');for(const r of X(await z.text('xl/_rels/workbook.xml.rels')).getElementsByTagName('Relationship'))if(r.getAttribute('Id')===rid){const t=r.getAttribute('Target');sheet=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,'')}}catch{}
+ const doc=X(await z.text(sheet)||'');const rows=[];for(const row of doc.getElementsByTagName('row')){const arr=[];for(const c of row.getElementsByTagName('c')){const t=c.getAttribute('t');let v;if(t==='inlineStr')v=[...c.getElementsByTagName('t')].map(n=>n.textContent).join('');else{const ve=c.getElementsByTagName('v')[0];v=ve?ve.textContent:'';if(t==='s')v=ss[+v]??''}arr[colIdx(c.getAttribute('r'))]=v}rows.push(arr)}return rows}
+function readCsv(text){const rows=[];let row=[],f='',q=false;for(let i=0;i<text.length;i++){const ch=text[i];if(q){if(ch==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}else if(ch==='"')q=true;else if(ch===','){row.push(f);f=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=ch}if(f||row.length){row.push(f);rows.push(row)}return rows}
+function arborToCode(a){a=String(a).trim();const m=a.match(/^(\d+)/);if(!m)return a;return +m[1]>=12?(a.length>3?a.slice(0,-3)+a.slice(-1):a):m[1]+a.slice(-2)}
+function importRows(rows){const H=(rows[0]||[]).map(x=>String(x??'').trim().toLowerCase());const col=re=>H.findIndex(x=>re.test(x));const cols=re=>H.map((x,i)=>re.test(x)?i:-1).filter(i=>i>=0);
+ const ci={id:col(/arbor.*id|student id|^upn$|pupil id/),first:col(/^first|forename|preferred/),last:col(/^last|surname/),year:col(/^year/),paper:col(/colou?r(ed)? paper|overlay/),sen:col(/^sen( status| stage)?$/),need:col(/need/),target:col(/target/)};
+ const cc=cols(/course name|^class$|^set$|teaching group|^group$/);
+ if(ci.id<0||!cc.length)throw Error('Could not find a student ID column and a class/course column in this file.');
+ const mine=new Set(Object.keys(S.classes));const seen={},inFile=new Set();let rowsN=0,kept=0;
+ for(const r of rows.slice(1)){if(!r||!r.length)continue;rowsN++;const arb=cc.map(i=>r[i]).find(v=>v&&String(v).trim());if(!arb)continue;const code=S.settings.codeMap[arb]||arborToCode(arb);if(!mine.has(code))continue;const id=String(r[ci.id]??'').trim();if(!id)continue;inFile.add(code);S.classes[code].arbor=String(arb).trim();kept++;
+  const p=seen[id]||(seen[id]={id,classes:new Set()});p.classes.add(code);const g=i=>i>=0?String(r[i]??'').trim():undefined;p.first=g(ci.first)||p.first;p.last=g(ci.last)||p.last;p.year=+(String(g(ci.year)||'').match(/\d+/)||[yearOf(code)])[0];
+  if(ci.paper>=0)p.paper=g(ci.paper)||p.paper||'';if(ci.sen>=0)p.sen=normSen(g(ci.sen))||p.sen||'';if(ci.need>=0)p.need=g(ci.need)||p.need||'';if(ci.target>=0)p.target=g(ci.target)||p.target||''}
+ const today=ymd(new Date());let added=0,updated=0,left=0,moved=0;
+ for(const s of Object.values(seen)){const ex=S.pupils[s.id];const fields={first:s.first||'?',last:s.last||'',year:s.year};['paper','sen','need','target'].forEach(k=>{if(s[k]!==undefined)fields[k]=s[k]});
+  if(ex){const keep=ex.classes.filter(c=>!inFile.has(c));const nc=[...new Set([...keep,...s.classes])];const dropped=ex.classes.filter(c=>!nc.includes(c));if(dropped.length){ex.pastClasses=[...new Set([...(ex.pastClasses||[]),...dropped])];moved++}Object.assign(ex,fields,{classes:nc,archived:false});delete ex.leftOn;updated++}
+  else{S.pupils[s.id]={id:s.id,paper:'',sen:'',need:'',target:'',...fields,classes:[...s.classes],archived:false};added++}}
+ for(const p of Object.values(S.pupils)){if(seen[p.id]||p.archived)continue;const keep=p.classes.filter(c=>!inFile.has(c));if(keep.length!==p.classes.length){p.pastClasses=[...new Set([...(p.pastClasses||[]),...p.classes.filter(c=>inFile.has(c))])];p.classes=keep;if(!keep.length){p.archived=true;p.leftOn=today;left++}}}
+ S.meta.lastImport=new Date().toISOString();saveAll();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
+ const missing=[...mine].filter(c=>!inFile.has(c)&&!/^\d+[A-Z][a-z]/.test(c));
+ return{rows:rowsN,kept,added,updated,left,moved,classes:[...inFile].sort(),missing}}
+function normSen(v){if(!v)return'';const s=v.toLowerCase();if(/^e$|ehc/.test(s))return'E';if(/^k$|support|sen/.test(s))return'K';if(/^n$|none|no/.test(s))return'';return'K'}
+async function importFile(file){const buf=await file.arrayBuffer();const rows=/\.csv$/i.test(file.name)?readCsv(new TextDecoder().decode(buf)):await readXlsx(buf);return importRows(rows)}
+function importSummary(r){return h('div',{},h('p',{},`Read ${r.rows} rows. Kept ${r.kept} rows for your classes: ${r.added} new pupils, ${r.updated} updated, ${r.moved} changed class, ${r.left} archived as leavers.`),h('p',{class:'small'},'Classes found: '+(r.classes.join(', ')||'none')),r.missing.length?h('p',{class:'small',style:{color:'var(--warn)'}},'Not in this file: '+r.missing.join(', ')+'. Their pupils are unchanged.'):null,h('p',{class:'small muted'},'Everyone else in the file was ignored and nothing about them was stored.'))}
+/* made-up sample data, shaped exactly like the Arbor export plus SEN/target columns */
+function sampleRows(){let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;const pick=a=>a[Math.floor(rnd()*a.length)];
+ const F=['Alex','Sam','Jordan','Taylor','Casey','Riley','Morgan','Jamie','Avery','Quinn','Harper','Rowan','Elliot','Reese','Skyler','Charlie','Frankie','Hayden','Logan','Parker','Sage','Drew','Blake','Emerson','Finley','Kai','Remy','Toby','Isla','Noor','Zara','Leo','Mia','Ava','Theo','Ivy','Ezra','Luca','Esme','Arlo'];
+ const L=['Ashby','Brook','Carter','Dale','Ellis','Foster','Grant','Hale','Irwin','Jones','Kemp','Lowe','Marsh','Nash','Oakes','Pike','Quill','Reed','Shaw','Tate','Vale','West','Yates','Abbott','Bell','Cole','Dunn','Eaton','Fry','Gale'];
+ const arb={'7L1':'7S.CL1','7R2':'7S.DR2','8R2':'8S.DR2','10L1':'10C.CL1','10R1':'10C.DR1','10R3':'10SComDR3','11L2':'11SComCL2','11R1':'11C.DR1','12B2':'12B.A2','12C1':'12C.A1','12C2':'12C.B2','13C1':'13C.A1','13C2':'13C.B2'};
+ const size={'7L1':31,'7R2':28,'8R2':32,'10L1':30,'10R1':29,'10R3':22,'11L2':27,'11R1':30,'12B2':14,'12C1':16,'12C2':12,'13C1':15,'13C2':11};
+ const needs=['Dyslexia','ADHD','ASD','SEMH','Visual impairment','Hearing impairment','Speech & language'];const papers=Object.keys(PAPER);
+ const rows=[['First N','Last Name','Year','Subject','Coloured Paper','Arbor Student ID','Course ID','Course Name (Bottom level by subject)','SEN Status','SEN Need','Target']];let id=90000;
+ for(const[code,a]of Object.entries(arb)){const y=yearOf(code);const sc=SCALES[scaleFor(y)];for(let i=0;i<size[code];i++){id++;const s=rnd();const sen=s<.03?'E':s<.17?'K':'';rows.push([pick(F),pick(L),'Year '+y,y>=9?'Chemistry':'Science',rnd()<.07?pick(papers):'',String(id),'1'+String(id).slice(-4),a,sen,sen?pick(needs):'',sc[Math.floor(sc.length*(.35+rnd()*.6))]])}}
+ return rows}
+
+/* ---------- BACKUP / RESTORE (.json, optionally encrypted AES-GCM) ---------- */
+async function deriveKey(pass,salt){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function makeBackup(pass){await flush();const payload={app:'classbook',appVersion:APP_VERSION,schema:SCHEMA,saved:new Date().toISOString(),data:S};if(!pass)return JSON.stringify(payload);const salt=rand(16),iv=rand(12);const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await deriveKey(pass,salt),new TextEncoder().encode(JSON.stringify(payload)));return JSON.stringify({app:'classbook',encrypted:true,appVersion:APP_VERSION,schema:SCHEMA,saved:payload.saved,salt:b64(salt),iv:b64(iv),data:b64(new Uint8Array(ct))})}
+async function openBackup(text,pass){const o=JSON.parse(text);if(o.app!=='classbook')throw Error('Not a Classbook backup');if(!o.encrypted)return o;const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.iv)},await deriveKey(pass,unb64(o.salt)),unb64(o.data)).catch(()=>{throw Error('Wrong passphrase')});return JSON.parse(new TextDecoder().decode(pt))}
+function download(name,text,type='application/json'){const a=h('a',{href:URL.createObjectURL(new Blob([text],{type})),download:name});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+function backupDialog(){const p1=h('input',{type:'password',autocomplete:'new-password',placeholder:'Backup passphrase'}),p2=h('input',{type:'password',autocomplete:'new-password',placeholder:'Repeat passphrase'});const plain=h('input',{type:'checkbox',style:{width:'auto',minHeight:0}});
+ modal('Save backup',h('div',{},h('p',{class:'small muted'},'Saves everything to a .json file in Downloads. Copy it to your computer by USB. With a passphrase the file is encrypted — without it, the file cannot be opened, so keep the passphrase safe.'),p1,h('div',{style:{height:'8px'}}),p2,h('label',{class:'row',style:{color:'var(--warn)'}},plain,'Save without encryption (not recommended for pupil data)')),
+  {actions:[{label:'Save backup',cls:'pri',fn:async()=>{if(!plain.checked&&(p1.value.length<8||p1.value!==p2.value)){toast('Use at least 8 characters, typed the same twice');return false}const txt=await makeBackup(plain.checked?null:p1.value);const st=new Date();download(`classbook-backup-${ymd(st)}-${pad(st.getHours())}${pad(st.getMinutes())}.json`,txt);S.meta.lastBackup=st.toISOString();save('meta');toast('Backup saved to Downloads');render()}}]})}
+function restoreDialog(){const f=h('input',{type:'file',accept:'.json,application/json'}),pw=h('input',{type:'password',placeholder:'Passphrase (if the backup is encrypted)'});
+ modal('Restore a backup',h('div',{},h('p',{class:'small',style:{color:'var(--warn)'}},'This replaces everything currently in the app with the backup.'),f,h('div',{style:{height:'8px'}}),pw),{actions:[{label:'Restore',cls:'pri',fn:async()=>{const file=f.files[0];if(!file){toast('Choose a file');return false}try{const o=await openBackup(await file.text(),pw.value);if((o.schema||1)>SCHEMA)throw Error('This backup is from a newer version of the app. Update the app first.');S=migrate(o.data);ensureClasses();await DB.clear();await saveAll();toast('Backup restored');refreshAlerts();render()}catch(e){toast(e.message,5000);return false}}}]})}
+
+/* ---------- LOCK (privacy screen; matches the tablet's own fingerprint/PIN) ---------- */
+async function sha(s){return b64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))))}
+const lockOn=()=>!!(S.settings.lock.pinHash||S.settings.lock.credId);
+let lastAct=Date.now();['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>lastAct=Date.now(),{passive:true}));
+function showLock(){if(!lockOn())return;const L=$('#lock');L.style.display='flex';L.innerHTML='';let pin='';const disp=h('div',{class:'big'},'');
+ const tryPin=async()=>{if(await sha(S.settings.lock.salt+pin)===S.settings.lock.pinHash){L.style.display='none';lastAct=Date.now()}else{pin='';disp.textContent='';toast('Wrong PIN')}};
+ L.append(h('div',{class:'big'},'Classbook locked'),S.settings.lock.credId?h('button',{class:'pri',onclick:bioUnlock},'Unlock with fingerprint / screen lock'):null);
+ if(S.settings.lock.pinHash)L.append(disp,h('div',{class:'keypad'},['1','2','3','4','5','6','7','8','9','⌫','0','OK'].map(k=>h('button',{onclick:()=>{if(k==='OK')tryPin();else{pin=k==='⌫'?pin.slice(0,-1):pin+k;disp.textContent='•'.repeat(pin.length)}}},k))));
+ if(S.settings.lock.credId)bioUnlock()}
+async function bioUnlock(){try{await navigator.credentials.get({publicKey:{challenge:rand(32),allowCredentials:[{type:'public-key',id:unb64(S.settings.lock.credId)}],userVerification:'required',timeout:60000}});$('#lock').style.display='none';lastAct=Date.now()}catch{}}
+async function enrollBio(){try{const c=await navigator.credentials.create({publicKey:{challenge:rand(32),rp:{name:'Classbook'},user:{id:rand(16),name:'teacher',displayName:'Teacher'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000}});S.settings.lock.credId=b64(new Uint8Array(c.rawId));save('settings');toast('Fingerprint / screen lock enabled');render()}catch(e){toast('Could not set up: '+e.message,5000)}}
+setInterval(()=>{if(lockOn()&&$('#lock').style.display!=='flex'&&Date.now()-lastAct>S.settings.lock.idleMin*60000)showLock()},20000);
+
+/* ---------- SETTINGS / DATA ---------- */
+function viewSettings(m){const sec=(t,...k)=>h('div',{class:'card'},h('h3',{style:{marginTop:0}},t),...k);const fileIn=h('input',{type:'file',accept:'.xlsx,.csv'});
+ m.append(h('h2',{},'Data & settings'),
+ sec('Arbor import',h('p',{class:'small muted'},'Choose the Arbor export (.xlsx or .csv). Only pupils in your timetable classes are kept; everyone else is ignored. Re-import whenever you like — notes, marks and effort are matched by Arbor ID and kept.'),fileIn,h('div',{class:'row',style:{marginTop:'8px'}},h('button',{class:'pri',onclick:async()=>{const f=fileIn.files[0];if(!f){toast('Choose a file first');return}try{const r=await importFile(f);modal('Import done',importSummary(r),{onclose:render})}catch(e){toast(e.message,6000)}}},'Import'),h('button',{onclick:async()=>{if(Object.keys(S.pupils).length&&!await confirmBox('Add made-up sample pupils to your classes? Use this only for trying the app out.','Add sample data'))return;const r=importRows(sampleRows());modal('Sample data loaded',importSummary(r),{onclose:render})}},'Load made-up sample data')),
+  S.meta.lastImport?h('p',{class:'small muted'},'Last import: '+fmtDT(new Date(S.meta.lastImport))):null),
+ sec('Classes',h('div',{class:'tbl',style:{maxHeight:'none'}},h('table',{},h('tr',{},h('th',{},'Class'),h('th',{},'Arbor code'),h('th',{},'Pupils'),h('th',{},'Room')),Object.values(S.classes).sort((a,b)=>a.year-b.year||a.code.localeCompare(b.code)).map(k=>h('tr',{},h('td',{},k.code),h('td',{},k.arbor||h('span',{class:'muted'},'not imported')),h('td',{},String(classPupils(k.code).length)),h('td',{},h('input',{value:k.room||'',placeholder:'e.g. 9W',style:{minHeight:'44px',width:'110px'},onchange:e=>{k.room=e.target.value.trim();save('classes')}})))))),h('p',{class:'small muted'},'Arbor codes convert automatically (9C.RR3 → 9R3, 12C.B1 → 12C1).')),
+ sec('Backup',h('p',{class:'small'},S.meta.lastBackup?'Last backup: '+fmtDT(new Date(S.meta.lastBackup)):'No backup saved yet.'),h('div',{class:'row'},h('button',{class:'pri',onclick:backupDialog},'Save backup (.json)'),h('button',{onclick:restoreDialog},'Restore backup'))),
+ sec('Timetable',ttEditor()),
+ sec('Bell times',bellEditor()),
+ sec('Lock',h('p',{class:'small muted'},`Locks after ${S.settings.lock.idleMin} minutes without use. Uses the tablet's own fingerprint or screen lock, with an optional PIN as a fallback.`),h('div',{class:'row'},h('button',{onclick:enrollBio},S.settings.lock.credId?'Re-register fingerprint':'Use fingerprint / screen lock'),h('button',{onclick:setPin},S.settings.lock.pinHash?'Change PIN':'Set PIN'),lockOn()?h('button',{onclick:showLock},'Lock now'):null,lockOn()?h('button',{class:'danger',onclick:()=>{S.settings.lock.pinHash=S.settings.lock.credId=null;save('settings');render()}},'Turn lock off'):null)),
+ sec('Notifications & storage',h('div',{class:'row'},'Notification' in window?h('button',{onclick:async()=>{await Notification.requestPermission();render()}},`Notifications: ${Notification.permission}`):h('span',{class:'muted'},'Notifications not supported here'),h('button',{onclick:async()=>{const ok=await navigator.storage?.persist?.();toast(ok?'Storage is protected from clean-up':'Browser did not grant persistent storage — install the app to the home screen');render()}},'Protect storage'),h('span',{class:'small muted',id:'stq'}))),
+ sec('School policies',h('div',{class:'list'},SCHOOL.policies.map(([n,u])=>h('div',{},h('a',{href:u,target:'_blank',rel:'noopener',style:{color:'var(--ac)'}},n))))),
+ sec('About',h('p',{class:'small'},`Classbook ${APP_VERSION} · data format v${SCHEMA} · all data stays on this device. Archived leavers are deleted automatically ${S.settings.retentionDays} days after leaving.`),h('button',{class:'danger',onclick:async()=>{if(await confirmBox('Erase ALL data in this app on this device? This cannot be undone. Save a backup first.','Erase everything')){await DB.clear();S=freshState();ensureClasses();await saveAll();render()}}},'Erase all data')));
+ navigator.storage?.persisted?.().then(p=>{const e=$('#stq');if(e)e.textContent=p?'✓ storage protected':'storage not yet protected'})}
+function setPin(){const a=h('input',{type:'password',inputmode:'numeric',placeholder:'New PIN (4+ digits)'}),b=h('input',{type:'password',inputmode:'numeric',placeholder:'Repeat PIN'});modal('Set PIN',h('div',{},a,h('div',{style:{height:'8px'}}),b),{actions:[{label:'Save',cls:'pri',fn:async()=>{if(!/^\d{4,}$/.test(a.value)||a.value!==b.value){toast('PINs must match and be 4+ digits');return false}const salt=b64(rand(16));S.settings.lock.salt=salt;S.settings.lock.pinHash=await sha(salt+a.value);save('settings');toast('PIN set');render()}}]})}
+function ttEditor(){const box=h('div');const vs=S.timetables.slice().sort((a,b)=>a.from<b.from?-1:1);
+ vs.forEach(t=>{const g=h('div',{class:'tbl',style:{maxHeight:'none',marginBottom:'8px'}});const tb=h('table',{},h('tr',{},h('th',{},''),['Mon','Tue','Wed','Thu','Fri'].map(d=>h('th',{},d))));for(let n=1;n<=6;n++)tb.append(h('tr',{},h('td',{},'P'+n),['Mon','Tue','Wed','Thu','Fri'].map(d=>h('td',{},h('input',{value:(t.grid[d]||[])[n-1]||'',placeholder:'NC',style:{minHeight:'44px',width:'90px',textAlign:'center',border:'none'},onchange:e=>{(t.grid[d]=t.grid[d]||[])[n-1]=e.target.value.trim().toUpperCase().replace(/AWA$/,'AWa');ensureClasses();save('timetables')}})))));g.append(tb);
+  box.append(h('div',{class:'row'},h('b',{class:'grow'},`From ${fmtDay(parseYmd(t.from))} ${t.from.slice(0,4)}`),vs.length>1?h('button',{class:'ghost',onclick:async()=>{if(await confirmBox('Delete this timetable version?','Delete')){S.timetables=S.timetables.filter(x=>x!==t);save('timetables');render()}}},'🗑'):null),g)});
+ const fd=h('input',{type:'date',style:{width:'auto'}});box.append(h('div',{class:'row'},h('span',{class:'small muted'},'New version (e.g. the 5-period day) starting'),fd,h('button',{onclick:()=>{if(!fd.value)return;const last=vs[vs.length-1];S.timetables.push({id:uid(),from:fd.value,grid:JSON.parse(JSON.stringify(last.grid))});save('timetables');render()}},'Add')),h('p',{class:'small muted'},'Leave a box empty for a free period (NC).'));return box}
+function bellEditor(){const box=h('div',{class:'list'});S.settings.bells.forEach(b=>box.append(h('div',{class:'row'},h('span',{class:'grow'},b.label),h('input',{type:'time',value:b.s,style:{width:'130px'},onchange:e=>{b.s=e.target.value;save('settings')}}),h('input',{type:'time',value:b.e,style:{width:'130px'},onchange:e=>{b.e=e.target.value;save('settings')}}))));box.append(h('div',{class:'small muted'},'Briefing days: Mon, Wed, Fri.'));return box}
+
+/* ---------- retention (GDPR) ---------- */
+function purgeLeavers(){const cut=ymd(addDays(new Date(),-S.settings.retentionDays));let n=0;for(const p of Object.values(S.pupils)){if(p.archived&&p.leftOn&&p.leftOn<cut){const id=p.id;delete S.pupils[id];S.comments=S.comments.filter(c=>c.pid!==id);delete S.sw[id];S.reminders=S.reminders.filter(r=>r.pid!==id);for(const l of Object.values(S.lessons))delete l.eff[id];for(const mb of Object.values(S.markbook))for(const c of Object.values(mb.cells))delete c[id];for(const s of Object.values(S.seating))for(const[k,v]of Object.entries(s.seats))if(v===id)delete s.seats[k];n++}}if(n)saveAll();return n}
+
+/* ---------- boot ---------- */
+async function boot(){await DB.open();const all=await DB.getAll();S=Object.keys(all).length?migrate(all):freshState();ensureClasses();purgeLeavers();await saveAll();
+ if(DB.mem)toast('Storage unavailable here — changes will not be kept',6000);
+ if('serviceWorker'in navigator&&location.protocol==='https:'&&!/claudeusercontent|claude\.ai/.test(location.host)){navigator.serviceWorker.register('sw.js').then(r=>{swReg=r}).catch(()=>{})}
+ history.replaceState(R,'');render();refreshAlerts();if(lockOn())showLock();checkReminders();setInterval(checkReminders,15000)}
+boot();
+</script>
+</body>
+</html>
