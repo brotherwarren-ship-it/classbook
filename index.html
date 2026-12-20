@@ -105,8 +105,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 <script>
 'use strict';
 /* ===== Classbook — Phase 1. Zero dependencies. Data lives only in this browser (IndexedDB). ===== */
-const APP_VERSION='2.0.0';
-const SCHEMA=2; // bump + add a MIGRATIONS entry whenever the stored data shape changes
+const APP_VERSION='3.1.0';
+const SCHEMA=3; // bump + add a MIGRATIONS entry whenever the stored data shape changes
 
 /* ---------- helpers ---------- */
 const $=(s,r=document)=>r.querySelector(s);
@@ -151,7 +151,12 @@ const SCHOOL={
   {name:'Spring 2028 (provisional)',from:'2028-01-05',to:'2028-03-30'},
   {name:'Summer 2028 (provisional)',from:'2028-04-18',to:'2028-07-21'}],
  closures:[
+  {from:'2026-09-01',to:'2026-09-02',label:'Staff professional day'},
   {from:'2026-10-23',to:'2026-10-23',label:'Staff professional day'},
+  {from:'2027-01-04',to:'2027-01-04',label:'Staff professional day'},
+  {from:'2027-09-01',to:'2027-09-03',label:'Staff professional day'},
+  {from:'2028-01-04',to:'2028-01-04',label:'Staff professional day'},
+  {from:'2028-03-31',to:'2028-03-31',label:'Staff professional day'},
   {from:'2026-10-26',to:'2026-10-30',label:'Half term'},
   {from:'2027-02-12',to:'2027-02-12',label:'Staff professional day'},
   {from:'2027-02-15',to:'2027-02-19',label:'Half term'},
@@ -192,12 +197,12 @@ const REM_TEXT=['Check homework','Speak to','Praise','Return book','Email parent
 /* ---------- state + storage ---------- */
 function freshState(){return{
  meta:{schema:SCHEMA,created:new Date().toISOString(),lastBackup:null,lastImport:null},
- settings:{teacher:'AWA',tutor:'11AWa',bells:SCHOOL.bells,briefingDays:SCHOOL.briefingDays,terms:SCHOOL.terms,closures:SCHOOL.closures,codeMap:{},lock:{pinHash:null,salt:null,credId:null,idleMin:10},retentionDays:365,sdm:false,equipment:['Rulers','Glue sticks','Scissors','Loaned pens','Loaned pencils','Calculators','Goggles']},
+ settings:{teacher:'AWA',tutor:'11AWa',bells:SCHOOL.bells,briefingDays:SCHOOL.briefingDays,terms:SCHOOL.terms,closures:SCHOOL.closures,codeMap:{},lock:{pinHash:null,salt:null,credId:null,idleMin:10},retentionDays:365,sdm:false,reqReminder:true,equipment:['Rulers','Glue sticks','Scissors','Loaned pens','Loaned pencils','Calculators','Goggles']},
  timetables:[{id:'tt-2027-01',from:'2027-01-05',grid:TT_JAN27}],
  layouts:{default:{rows:4,desks:4,seats:2,aisleAfter:2,teacher:{row:3,desk:1},demo:true}},
- classes:{},pupils:{},seating:{},lessons:{},comments:[],commentBank:BANK.slice(),sw:{},reminders:[],markbook:{},homework:[]}}
+ classes:{},pupils:{},seating:{},lessons:{},comments:[],commentBank:BANK.slice(),sw:{},reminders:[],markbook:{},homework:[],req:{weeks:{}},reqHistory:[]}}
 const PRELOAD=null; // preview build only: initials-only class lists, never in the GitHub build
-const MIGRATIONS={2:s=>{s.homework=s.homework||[];for(const mb of Object.values(s.markbook||{}))for(const c of mb.cols)c.cat=c.cat||'Test'}};
+const MIGRATIONS={2:s=>{s.homework=s.homework||[];for(const mb of Object.values(s.markbook||{}))for(const c of mb.cols)c.cat=c.cat||'Test'},3:s=>{s.req=s.req||{weeks:{}};s.reqHistory=s.reqHistory||[];if(s.settings)s.settings.closures=SCHOOL.closures}};
 function migrate(s){s.meta=s.meta||{};let v=s.meta.schema||1;while(v<SCHEMA){v++;MIGRATIONS[v]&&MIGRATIONS[v](s)}s.meta.schema=SCHEMA;const f=freshState();for(const k in f)if(!(k in s))s[k]=f[k];for(const k in f.settings)if(!(k in s.settings))s.settings[k]=f.settings[k];return s}
 
 const DB={db:null,mem:false,
@@ -258,11 +263,11 @@ const fmtScore=s=>s?(s.col.type==='score'?`${s.v}/${s.col.max}`:s.v):'—';
 let R={view:'week'};
 function go(st,replace){R=st;history[replace?'replaceState':'pushState'](st,'');render();scrollTo(0,0)}
 addEventListener('popstate',e=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());R=e.state||{view:'week'};render()});
-function render(){renderTop();const m=$('#main');m.innerHTML='';({week:viewWeek,lesson:viewLesson,markbook:viewMarkbook,reminders:viewReminders,settings:viewSettings,homework:viewHomework,desk:viewDesk}[R.view]||viewWeek)(m)}
+function render(){renderTop();const m=$('#main');m.innerHTML='';({week:viewWeek,lesson:viewLesson,markbook:viewMarkbook,reminders:viewReminders,settings:viewSettings,homework:viewHomework,desk:viewDesk,req:viewReq}[R.view]||viewWeek)(m)}
 function renderTop(){const n=openReminders(r=>new Date(r.due)<=new Date()).length;const t=$('#top');t.innerHTML='';
  const nb=(v,label,extra)=>h('button',{class:R.view===v?'on':'',onclick:()=>go({view:v})},label,extra);
  t.append(h('div',{class:'title'},R.view==='lesson'?h('button',{class:'ghost',onclick:()=>history.length>1?history.back():go({view:'week'})},'‹ Week'):'Classbook'),h('span',{class:'clock',id:'clock'},hm(new Date())),
-  h('nav',{class:'row'},nb('week','Week'),nb('markbook','Marks'),nb('homework','HW',S.homework.some(x=>!x.teams)?h('span',{class:'badge',style:{background:'var(--warn)',color:'#111'}},S.homework.filter(x=>!x.teams).length):null),nb('reminders','Reminders',n?h('span',{class:'badge'},n):null),h('button',{class:S.settings.sdm?'on':'',onclick:toggleSDM,title:'School day mode','aria-label':'School day mode'},'☀'),buddy?h('span',{class:'small',style:{color:'var(--ok)'}},'● buddy'):null,nb('settings','⚙')))}
+  h('nav',{class:'row'},nb('week','Week'),nb('markbook','Marks'),nb('homework','HW',S.homework.some(x=>!x.teams)?h('span',{class:'badge',style:{background:'var(--warn)',color:'#111'}},S.homework.filter(x=>!x.teams).length):null),nb('req','Req'),nb('reminders','Reminders',n?h('span',{class:'badge'},n):null),h('button',{class:S.settings.sdm?'on':'',onclick:toggleSDM,title:'School day mode','aria-label':'School day mode'},'☀'),buddy?h('span',{class:'small',style:{color:'var(--ok)'}},'● buddy'):null,nb('settings','⚙')))}
 
 /* ---------- dialogs ---------- */
 function modal(title,body,{side=false,actions=[],onclose}={}){const d=h('dialog',{class:side?'side':''});const close=()=>{d.close()};
@@ -350,7 +355,7 @@ function seatTap(c,k,pid,L){
 function noteDialog(c,L){const t=h('textarea',{placeholder:'Lesson note (write with the pen or keyboard)'},L.note||'');modal(`Note · ${c.cls} ${c.label}`,t,{actions:[{label:'Save',cls:'pri',fn:()=>{L.note=t.value.trim();save('lessons');render()}}]})}
 function kitDialog(c,L){const t=h('textarea',{placeholder:'Equipment for this lesson'},L.kit||'');
  const prev=Object.entries(S.lessons).filter(([k,l])=>l.kit&&k!==c.key&&(l.cls===c.cls||yearOf(l.cls)===yearOf(c.cls))).sort((a,b)=>a[0]<b[0]?1:-1).slice(0,6);
- modal(`Kit · ${c.cls} ${fmtDay(c.d)} ${c.label}`,h('div',{},t,prev.length?h('div',{},h('h3',{},'Reuse a previous kit list'),h('div',{class:'list'},prev.map(([k,l])=>h('div',{class:'row'},h('div',{class:'grow small'},h('b',{},`${l.cls} · ${k.replace('|',' ')}`),h('div',{style:{whiteSpace:'pre-wrap'}},l.kit)),h('button',{onclick:()=>{t.value=l.kit}},'Use'))))):h('p',{class:'small muted'},'Kit lists you save here are remembered and offered again. Full requisition sheets come in Phase 3.')),{actions:[{label:'Save',cls:'pri',fn:()=>{L.kit=t.value.trim();save('lessons');render()}}]})}
+ modal(`Kit · ${c.cls} ${fmtDay(c.d)} ${c.label}`,h('div',{},t,h('div',{class:'row',style:{margin:'8px 0'}},h('button',{onclick:()=>reuseDialog(c.cls,(k,add)=>{t.value=add&&t.value?t.value+'\n'+k:k})},'Reuse / search history…'),h('button',{class:'ghost',onclick:()=>go({view:'req',week:ymd(weekStart(c.d))})},'Open week requisition')),prev.length?h('div',{},h('h3',{},'Reuse a previous kit list'),h('div',{class:'list'},prev.map(([k,l])=>h('div',{class:'row'},h('div',{class:'grow small'},h('b',{},`${l.cls} · ${k.replace('|',' ')}`),h('div',{style:{whiteSpace:'pre-wrap'}},l.kit)),h('button',{onclick:()=>{t.value=l.kit}},'Use'))))):h('p',{class:'small muted'},'Kit lists you save here appear on the week requisition and are offered again later.')),{actions:[{label:'Save',cls:'pri',fn:()=>{L.kit=t.value.trim();save('lessons');render()}}]})}
 
 /* ---------- PUPIL PANEL ---------- */
 function pupilPanel(pid,c,tab='overview'){const p=P(pid);if(!p)return;const body=h('div');let cur=tab;
@@ -398,7 +403,7 @@ function viewReminders(m){const now=new Date();const open=openReminders();m.appe
  h('div',{class:'card'},h('h3',{style:{marginTop:0}},'Recently done'),remList(S.reminders.filter(r=>r.done).sort((a,b)=>(b.doneAt||'')<(a.doneAt||'')?-1:1).slice(0,15))))}
 /* due-reminder engine (runs while the app is open) */
 let swReg=null;
-function checkReminders(){const now=new Date();let fired=false;for(const r of S.reminders){if(!r.done&&!r.fired&&new Date(r.due)<=now){r.fired=true;fired=true;notify(r)}}if(fired){save('reminders');refreshAlerts();renderTop()}eolCheck(now);if(buddy&&(!S.meta.buddySent||Date.now()-new Date(S.meta.buddySent)>30*60000))buddySend();const ck=$('#clock');if(ck)ck.textContent=hm(now)}
+function checkReminders(){const now=new Date();let fired=false;for(const r of S.reminders){if(!r.done&&!r.fired&&new Date(r.due)<=now){r.fired=true;fired=true;notify(r)}}if(fired){save('reminders');refreshAlerts();renderTop()}eolCheck(now);reqReminderCheck();if(buddy&&(!S.meta.buddySent||Date.now()-new Date(S.meta.buddySent)>30*60000))buddySend();const ck=$('#clock');if(ck)ck.textContent=hm(now)}
 function notify(r){beep();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch{}const p=r.pid&&P(r.pid);const body=(p?pname(p)+' — ':r.cls?r.cls+' — ':'')+r.rule;if(document.hidden&&'Notification'in window&&Notification.permission==='granted'){try{swReg?swReg.showNotification(r.text,{body,tag:r.id}):new Notification(r.text,{body,tag:r.id})}catch{}}}
 function refreshAlerts(){const a=$('#alerts');a.innerHTML='';const due=S.reminders.filter(r=>!r.done&&r.fired);due.slice(0,3).forEach(r=>{const p=r.pid&&P(r.pid);a.append(h('div',{class:'alert'},h('b',{},'🔔 '+r.text),h('div',{class:'small muted'},(p?pname(p)+' · ':r.cls?r.cls+' · ':'')+fmtDT(new Date(r.due))),h('div',{class:'row',style:{marginTop:'8px'}},p?h('button',{onclick:()=>pupilPanel(p.id,null,'rem')},'Open'):null,h('button',{onclick:()=>snoozeDialog(r,()=>{refreshAlerts();render()})},'Snooze'),h('button',{class:'pri',onclick:()=>{r.done=true;r.doneAt=new Date().toISOString();save('reminders');refreshAlerts();render()}},'Done'))))});if(due.length>3)a.append(h('button',{onclick:()=>go({view:'reminders'})},`+${due.length-3} more due`))}
 
@@ -470,11 +475,18 @@ async function deriveKey(pass,salt){const base=await crypto.subtle.importKey('ra
 async function makeBackup(pass){await flush();const payload={app:'classbook',appVersion:APP_VERSION,schema:SCHEMA,saved:new Date().toISOString(),data:S};if(!pass)return JSON.stringify(payload);const salt=rand(16),iv=rand(12);const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await deriveKey(pass,salt),new TextEncoder().encode(JSON.stringify(payload)));return JSON.stringify({app:'classbook',encrypted:true,appVersion:APP_VERSION,schema:SCHEMA,saved:payload.saved,salt:b64(salt),iv:b64(iv),data:b64(new Uint8Array(ct))})}
 async function openBackup(text,pass){const o=JSON.parse(text);if(o.app!=='classbook')throw Error('Not a Classbook backup');if(!o.encrypted)return o;const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.iv)},await deriveKey(pass,unb64(o.salt)),unb64(o.data)).catch(()=>{throw Error('Wrong passphrase')});return JSON.parse(new TextDecoder().decode(pt))}
 function download(name,text,type='application/json'){const a=h('a',{href:URL.createObjectURL(new Blob([text],{type})),download:name});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+/* ---------- sync folder (e.g. Documents/Classbook) via the File System Access API ---------- */
+let SYNCDIR=null;   // folder handle, kept in IndexedDB outside the main data (never in backups)
+const syncSupported=()=>'showDirectoryPicker' in window;
+async function chooseSyncFolder(){try{const d=await showDirectoryPicker({id:'classbook-sync',mode:'readwrite',startIn:'documents'});SYNCDIR=d;await DB.putMany({syncDir:d});toast(`Sync folder set: ${d.name}`);render()}catch(e){if(e.name!=='AbortError')toast('Could not use that folder: '+e.message,5000)}}
+async function syncPermitted(){if(!SYNCDIR)return false;try{let p=await SYNCDIR.queryPermission({mode:'readwrite'});if(p!=='granted')p=await SYNCDIR.requestPermission({mode:'readwrite'});return p==='granted'}catch{return false}}
+async function saveToSync(name,text){if(!(await syncPermitted()))return false;try{const fh=await SYNCDIR.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(text);await w.close();return true}catch{return false}}
+async function pickFromSync(){try{const[fh]=await showOpenFilePicker({id:'classbook-sync',startIn:SYNCDIR||'documents',types:[{description:'Classbook files',accept:{'application/octet-stream':['.json','.xlsx','.csv']}}]});await bringIn(await fh.getFile())}catch(e){if(e.name!=='AbortError')toast(e.message,6000)}}
 function backupDialog(){const p1=h('input',{type:'password',autocomplete:'new-password',placeholder:'Backup passphrase'}),p2=h('input',{type:'password',autocomplete:'new-password',placeholder:'Repeat passphrase'});const plain=h('input',{type:'checkbox',style:{width:'auto',minHeight:0}});
  modal('Save backup',h('div',{},h('p',{class:'small muted'},'Saves everything to a .json file in Downloads. Copy it to your computer by USB. With a passphrase the file is encrypted — without it, the file cannot be opened, so keep the passphrase safe.'),p1,h('div',{style:{height:'8px'}}),p2,h('label',{class:'row',style:{color:'var(--warn)'}},plain,'Save without encryption (not recommended for pupil data)')),
-  {actions:[{label:'Save backup',cls:'pri',fn:async()=>{if(!plain.checked&&(p1.value.length<8||p1.value!==p2.value)){toast('Use at least 8 characters, typed the same twice');return false}const txt=await makeBackup(plain.checked?null:p1.value);const st=new Date();download(`classbook-backup-${ymd(st)}-${pad(st.getHours())}${pad(st.getMinutes())}.json`,txt);S.meta.lastBackup=st.toISOString();save('meta');toast('Backup saved to Downloads');render()}}]})}
+  {actions:[{label:'Save backup',cls:'pri',fn:async()=>{if(!plain.checked&&(p1.value.length<8||p1.value!==p2.value)){toast('Use at least 8 characters, typed the same twice');return false}const txt=await makeBackup(plain.checked?null:p1.value);const st=new Date();const name=`classbook-backup-${ymd(st)}-${pad(st.getHours())}${pad(st.getMinutes())}.json`;if(await saveToSync(name,txt))toast(`Backup saved to ${SYNCDIR.name}`,3500);else{download(name,txt);toast(SYNCDIR?'Could not reach the sync folder, so it went to Downloads':'Backup saved to Downloads',4000)}S.meta.lastBackup=st.toISOString();save('meta');render()}}]})}
 function restoreDialog(){const f=h('input',{type:'file',accept:'.json,application/json'}),pw=h('input',{type:'password',placeholder:'Passphrase (if the backup is encrypted)'});
- modal('Restore a backup',h('div',{},h('p',{class:'small',style:{color:'var(--warn)'}},'This replaces everything currently in the app with the backup.'),f,h('div',{style:{height:'8px'}}),pw),{actions:[{label:'Restore',cls:'pri',fn:async()=>{const file=f.files[0];if(!file){toast('Choose a file');return false}try{const o=await openBackup(await file.text(),pw.value);if((o.schema||1)>SCHEMA)throw Error('This backup is from a newer version of the app. Update the app first.');S=migrate(o.data);ensureClasses();await DB.clear();await saveAll();toast('Backup restored');refreshAlerts();render()}catch(e){toast(e.message,5000);return false}}}]})}
+ modal('Restore a backup',h('div',{},h('p',{class:'small',style:{color:'var(--warn)'}},'This replaces everything currently in the app with the backup.'),f,h('div',{style:{height:'8px'}}),pw),{actions:[{label:'Restore',cls:'pri',fn:async()=>{const file=f.files[0];if(!file){toast('Choose a file');return false}try{const o=await openBackup(await file.text(),pw.value);if((o.schema||1)>SCHEMA)throw Error('This backup is from a newer version of the app. Update the app first.');S=migrate(o.data);ensureClasses();await DB.clear();await saveAll();if(SYNCDIR)await DB.putMany({syncDir:SYNCDIR});toast('Backup restored');refreshAlerts();render()}catch(e){toast(e.message,5000);return false}}}]})}
 
 /* ---------- LOCK (privacy screen; matches the tablet's own fingerprint/PIN) ---------- */
 async function sha(s){return b64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))))}
@@ -492,11 +504,12 @@ setInterval(()=>{if(lockOn()&&$('#lock').style.display!=='flex'&&Date.now()-last
 /* ---------- SETTINGS / DATA ---------- */
 function viewSettings(m){const sec=(t,...k)=>h('div',{class:'card'},h('h3',{style:{marginTop:0}},t),...k);const fileIn=h('input',{type:'file',accept:'.xlsx,.csv,.json'});
  m.append(h('h2',{},'Data & settings'),
- sec('Bring in a file from the laptop',h('p',{class:'small muted'},'Choose the Arbor export (.xlsx or .csv) or the return file from the laptop desk view. Only pupils in your timetable classes are kept; everyone else is ignored. Re-import whenever you like — notes, marks and effort are matched by Arbor ID and kept.'),fileIn,h('div',{class:'row',style:{marginTop:'8px'}},h('button',{class:'pri',onclick:async()=>{const f=fileIn.files[0];if(!f){toast('Choose a file first');return}try{await bringIn(f)}catch(e){toast(e.message,6000)}}},'Import'),h('button',{onclick:async()=>{if(Object.keys(S.pupils).length&&!await confirmBox('Add made-up sample pupils to your classes? Use this only for trying the app out.','Add sample data'))return;const r=importRows(sampleRows());modal('Sample data loaded',importSummary(r),{onclose:render})}},'Load made-up sample data')),
+ sec('Bring in a file from the laptop',h('p',{class:'small muted'},'Choose the Arbor export (.xlsx or .csv) or the return file from the laptop desk view. Only pupils in your timetable classes are kept; everyone else is ignored. Re-import whenever you like — notes, marks and effort are matched by Arbor ID and kept.'),fileIn,h('div',{class:'row',style:{marginTop:'8px'}},h('button',{class:'pri',onclick:async()=>{const f=fileIn.files[0];if(!f){toast('Choose a file first');return}try{await bringIn(f)}catch(e){toast(e.message,6000)}}},'Import'),syncSupported()?h('button',{onclick:pickFromSync},SYNCDIR?`Pick from ${SYNCDIR.name}`:'Pick from Documents'):null,h('button',{onclick:async()=>{if(Object.keys(S.pupils).length&&!await confirmBox('Add made-up sample pupils to your classes? Use this only for trying the app out.','Add sample data'))return;const r=importRows(sampleRows());modal('Sample data loaded',importSummary(r),{onclose:render})}},'Load made-up sample data')),
   S.meta.lastImport?h('p',{class:'small muted'},'Last import: '+fmtDT(new Date(S.meta.lastImport))):null),
  sec('Classes',h('div',{class:'tbl',style:{maxHeight:'none'}},h('table',{},h('tr',{},h('th',{},'Class'),h('th',{},'Arbor code'),h('th',{},'Pupils'),h('th',{},'Room')),Object.values(S.classes).sort((a,b)=>a.year-b.year||a.code.localeCompare(b.code)).map(k=>h('tr',{},h('td',{},k.code),h('td',{},k.arbor||h('span',{class:'muted'},'not imported')),h('td',{},String(classPupils(k.code).length)),h('td',{},h('input',{value:k.room||'',placeholder:'e.g. 9W',style:{minHeight:'44px',width:'110px'},onchange:e=>{k.room=e.target.value.trim();save('classes')}})))))),h('p',{class:'small muted'},'Arbor codes convert automatically (9C.RR3 → 9R3, 12C.B1 → 12C1).')),
  ...phase2Settings(sec),
- sec('Backup & laptop sync',h('p',{class:'small'},S.meta.lastBackup?'Last backup: '+fmtDT(new Date(S.meta.lastBackup)):'No backup saved yet.'),h('div',{class:'row'},h('button',{class:'pri',onclick:backupDialog},'Save backup (.json)'),h('button',{onclick:restoreDialog},'Restore backup'))),
+ sec('Backup & laptop sync',h('p',{class:'small'},S.meta.lastBackup?'Last backup: '+fmtDT(new Date(S.meta.lastBackup)):'No backup saved yet.'),h('div',{class:'row'},h('button',{class:'pri',onclick:backupDialog},'Save backup (.json)'),h('button',{onclick:restoreDialog},'Restore backup')),
+  syncSupported()?h('div',{style:{marginTop:'10px'}},h('p',{class:'small muted'},SYNCDIR?`Backups save straight into the folder “${SYNCDIR.name}”, which your laptop can see over USB.`:'Choose a folder (e.g. Documents → Classbook) and backups will save straight into it instead of Downloads.'),h('div',{class:'row'},h('button',{onclick:chooseSyncFolder},SYNCDIR?'Change sync folder':'Choose sync folder'),SYNCDIR?h('button',{class:'ghost',onclick:async()=>{SYNCDIR=null;await DB.putMany({syncDir:null});render()}},'Stop using it'):null)):null),
  sec('Timetable',ttEditor()),
  sec('Bell times',bellEditor()),
  sec('Lock',h('p',{class:'small muted'},`Locks after ${S.settings.lock.idleMin} minutes without use. Uses the tablet's own fingerprint or screen lock, with an optional PIN as a fallback.`),h('div',{class:'row'},h('button',{onclick:enrollBio},S.settings.lock.credId?'Re-register fingerprint':'Use fingerprint / screen lock'),h('button',{onclick:setPin},S.settings.lock.pinHash?'Change PIN':'Set PIN'),lockOn()?h('button',{onclick:showLock},'Lock now'):null,lockOn()?h('button',{class:'danger',onclick:()=>{S.settings.lock.pinHash=S.settings.lock.credId=null;save('settings');render()}},'Turn lock off'):null)),
@@ -594,13 +607,14 @@ function shareToday(){const end=addDays(midnight(new Date()),1);shareIcs(openRem
 /* ---------- laptop: desk view (memory only) + return file ---------- */
 let DESK=null;
 function viewDesk(m){m.append(h('h2',{},'Laptop desk view'),h('p',{class:'small muted'},'Open the sync file copied from the tablet. Nothing is saved on this computer: close the tab and it has gone.'));
- if(!DESK){const f=h('input',{type:'file',accept:'.json'}),pw=h('input',{type:'password',placeholder:'Backup passphrase'});m.append(h('div',{class:'card'},f,h('div',{style:{height:'8px'}}),pw,h('div',{style:{height:'8px'}}),h('button',{class:'pri',onclick:async()=>{const file=f.files[0];if(!file){toast('Choose the sync file');return}try{const o=await openBackup(await file.text(),pw.value);DESK={data:o.data,saved:o.saved,posted:new Set()};render()}catch(e){toast(e.message,5000)}}},'Open')));return}
+ if(!DESK){const f=h('input',{type:'file',accept:'.json'}),pw=h('input',{type:'password',placeholder:'Backup passphrase'});m.append(h('div',{class:'card'},f,h('div',{style:{height:'8px'}}),pw,h('div',{style:{height:'8px'}}),h('button',{class:'pri',onclick:async()=>{const file=f.files[0];if(!file){toast('Choose the sync file');return}try{const o=await openBackup(await file.text(),pw.value);DESK={data:o.data,saved:o.saved,posted:new Set(),sent:{}};render()}catch(e){toast(e.message,5000)}}},'Open')));return}
  const pend=(DESK.data.homework||[]).filter(x=>!x.teams).sort((a,b)=>a.due<b.due?-1:1);const cp=t=>h('button',{onclick:()=>copyText(t)},'Copy');const line=(k,v,t)=>h('div',{class:'row'},h('span',{class:'muted',style:{width:'110px'}},k),h('span',{class:'grow',style:{whiteSpace:'pre-wrap'}},v),t?cp(t):null);
  m.append(h('div',{class:'card row'},h('b',{class:'grow'},`Sync file from ${fmtDT(new Date(DESK.saved))}`),h('a',{href:'https://teams.microsoft.com/',target:'_blank',rel:'noopener'},h('button',{class:'pri'},'Open Teams web')),h('button',{onclick:()=>{DESK=null;render()}},'Close file')),
   h('div',{class:'card'},h('h3',{style:{marginTop:0}},`Homework to post on Teams (${pend.length})`),pend.length?h('div',{class:'list'},pend.map(x=>h('div',{},h('div',{class:'row'},h('b',{class:'grow'},`${x.cls} · due ${fmtDT(new Date(x.due))}`),h('label',{class:'row',style:{margin:0,color:'var(--tx)'}},h('input',{type:'checkbox',style:{width:'auto',minHeight:0},checked:DESK.posted.has(x.id),onchange:e=>{e.target.checked?DESK.posted.add(x.id):DESK.posted.delete(x.id)}}),'Posted')),
     line('Title',x.title,x.title),line('Instructions',x.instr||'—',x.instr),line('Due',fmtDT(new Date(x.due)),new Date(x.due).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}))))):h('div',{class:'muted'},'Nothing waiting.')),
-  h('div',{class:'card'},h('h3',{style:{marginTop:0}},'Send back to the tablet'),h('p',{class:'small muted'},'Saves a small file listing what you posted (no pupil data). Copy it to the tablet by USB with the latest Arbor export, then use ⚙ → Bring in a file from the laptop.'),h('button',{class:'pri',onclick:()=>{download(`classbook-return-${ymd(new Date())}.json`,JSON.stringify({app:'classbook-return',at:new Date().toISOString(),posted:[...DESK.posted]}));toast('Return file saved to Downloads')}},'Save return file')))}
-async function bringIn(file){if(/\.json$/i.test(file.name)){const o=JSON.parse(await file.text());if(o.app==='classbook-return'){let n=0;for(const id of o.posted||[]){const x=S.homework.find(y=>y.id===id);if(x&&!x.teams){x.teams=true;n++}}save('homework');modal('From the laptop',h('p',{},`${n} homework marked as posted on Teams.`),{onclose:render});return}if(o.app==='classbook'){restoreDialog();return}throw Error('This is not a Classbook file')}const r=await importFile(file);modal('Import done',importSummary(r),{onclose:render})}
+  deskReqCard(),
+  h('div',{class:'card'},h('h3',{style:{marginTop:0}},'Send back to the tablet'),h('p',{class:'small muted'},'Saves a small file listing the homework you posted and requisitions you sent (no pupil data). Copy it to the tablet by USB with the latest Arbor export, then use ⚙ → Bring in a file from the laptop.'),h('button',{class:'pri',onclick:()=>{download(`classbook-return-${ymd(new Date())}.json`,JSON.stringify({app:'classbook-return',at:new Date().toISOString(),posted:[...DESK.posted],sent:DESK.sent}));toast('Return file saved to Downloads')}},'Save return file')))}
+async function bringIn(file){if(/\.json$/i.test(file.name)){const o=JSON.parse(await file.text());if(o.app==='classbook-return'){let n=0;for(const id of o.posted||[]){const x=S.homework.find(y=>y.id===id);if(x&&!x.teams){x.teams=true;n++}}const sw=Object.entries(o.sent||{});for(const[mon,v]of sw)markSent(mon,v.kits,v.at);save('homework');modal('From the laptop',h('p',{},`${n} homework marked as posted on Teams. ${sw.length} requisition week${sw.length===1?'':'s'} marked as sent.`),{onclose:render});return}if(o.app==='classbook-reqhistory'){importReqHistory(o);return}if(o.app==='classbook'){restoreDialog();return}throw Error('This is not a Classbook file')}const r=await importFile(file);modal('Import done',importSummary(r),{onclose:render})}
 
 /* ---------- desk buddy (ESP32 over Bluetooth LE). Protocol in README ---------- */
 const BUDDY_SVC='7a1c0001-5c1a-4b9e-9a3e-c1a55b00c001',BUDDY_RX='7a1c0002-5c1a-4b9e-9a3e-c1a55b00c001',BUDDY_TX='7a1c0003-5c1a-4b9e-9a3e-c1a55b00c001';
@@ -622,16 +636,95 @@ function phase2Settings(sec){return[
  sec('Phone & Galaxy Watch',h('p',{class:'small muted'},'Sends reminders to your phone as a calendar file using Quick Share (Bluetooth, no internet). On the phone, open it with Samsung Calendar and save to "My calendar (phone)" — not a Google or Samsung account — so nothing goes to the cloud. Your watch then buzzes. Entries show class, pupils\' initials and the reminder text, so avoid typing full names into reminders.'),h('button',{class:'pri',onclick:shareToday},'⌚ Send today\'s reminders')),
  sec('Laptop',h('p',{class:'small muted'},'Each day: Save backup (it doubles as the sync file) and copy it to the laptop by USB. On the laptop, open Classbook and choose Laptop desk view to copy homework into Teams web, then bring the return file and the latest Arbor export back to the tablet.'),h('button',{onclick:()=>go({view:'desk'})},'Open laptop desk view')),
  sec('Desk buddy',h('p',{class:'small muted'},buddy?`Connected to ${buddy.dev.name}. Last sent ${S.meta.buddySent?fmtDT(new Date(S.meta.buddySent)):'—'}.`:'Not connected. Switch the desk buddy on, then connect.'),h('div',{class:'row'},h('button',{class:'pri',onclick:buddyConnect},buddy?'Reconnect':'Connect desk buddy'),buddy?h('button',{onclick:()=>{buddySend();toast('Sent')}},'Send today now'):null)),
+ sec('Requisitions',h('label',{class:'row',style:{color:'var(--tx)'}},h('input',{type:'checkbox',style:{width:'auto',minHeight:0},checked:S.settings.reqReminder,onchange:e=>{S.settings.reqReminder=e.target.checked;save('settings')}}),'Remind me on Thursday at 15:45 to finish next week’s requisition'),h('label',{},'Initials printed on the sheet'),h('input',{value:S.settings.teacher,style:{width:'120px'},onchange:e=>{S.settings.teacher=e.target.value.trim().toUpperCase()||'AWA';save('settings')}}),h('p',{class:'small muted'},`Past kit lists available to reuse: ${S.reqHistory.length}. Bring in the history file with “Bring in a file from the laptop”.`)),
  sec('Equipment to collect in',h('textarea',{style:{minHeight:'120px'},onchange:e=>{S.settings.equipment=e.target.value.split('\n').map(s=>s.trim()).filter(Boolean);save('settings')}},S.settings.equipment.join('\n')),h('p',{class:'small muted'},'One item per line. These appear on the end-of-lesson sheet.'))]}
+
+/* ===================== PHASE 3: science requisitions ===================== */
+// Kit lives on each lesson (S.lessons[key].kit, key = date|P<first period of the block>).
+// S.req.weeks[monday] = {sent, kits:{key:kit}} records what was sent, so later edits show as AMENDED.
+// S.reqHistory = kit lists imported from the old Excel workbook (class codes + kit only).
+const escH=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function withData(D,fn){const old=S;S=migrate(JSON.parse(JSON.stringify(D)));try{return fn()}finally{S=old}}   // laptop: read the sync file without touching laptop storage
+function reqDefaultWeek(){const now=new Date();const dw=now.getDay();let ws=weekStart(dw>=4||dw===0?addDays(now,7):now);for(let i=0;i<20;i++){if([0,1,2,3,4].some(k=>isPupilDay(addDays(ws,k))))break;ws=addDays(ws,7)}return ymd(ws)}
+function periodNums(){return S.settings.bells.filter(b=>b.type==='period').map(b=>b.n)}
+function weekBlocks(mon){const out=[];const m0=parseYmd(mon);for(let i=0;i<5;i++){const d=addDays(m0,i);const date=ymd(d);if(!isPupilDay(d)){out.push({day:i,date,closed:offLabel(d)});continue}
+ for(const n of periodNums()){const c=lessonCtx(date,n);if(!c||c.first.n!==n)continue;out.push({day:i,date,n,last:c.last.n,cls:c.cls,key:c.key,c})}}return out}
+function paperStr(cls){const cnt={};for(const p of Object.values(S.pupils))if(!p.archived&&p.classes.includes(cls)&&p.paper)cnt[p.paper]=(cnt[p.paper]||0)+1;return Object.entries(cnt).map(([k,v])=>`${v}${PAPER[k]||k}`).join(', ')}
+const roomOf=(b,L)=>(L&&L.room)||(S.classes[b.cls]||{}).room||'';
+function amendedKeys(mon){const w=S.req.weeks[mon];if(!w)return[];return weekBlocks(mon).filter(b=>b.key&&b.cls&&((S.lessons[b.key]||{}).kit||'')!==(w.kits[b.key]||'')).map(b=>b.key)}
+function snapshotKits(mon){return Object.fromEntries(weekBlocks(mon).filter(b=>b.key&&b.cls).map(b=>[b.key,(S.lessons[b.key]||{}).kit||'']))}
+function markSent(mon,kits,at){S.req.weeks[mon]={sent:at||new Date().toISOString(),kits:kits||snapshotKits(mon)};S.reminders.filter(r=>r.req===mon&&!r.done).forEach(r=>{r.done=true;r.doneAt=new Date().toISOString()});save('req','reminders')}
+function reqStatus(mon){const w=S.req.weeks[mon];if(!w)return'Not sent yet';const a=amendedKeys(mon).length;return`Sent ${fmtDT(new Date(w.sent))}`+(a?` · ${a} amended since`:'')}
+
+/* printable sheet, laid out like the old Excel requisition */
+function reqSheetHtml(mon,opt={}){const blocks=weekBlocks(mon);const am=new Set(amendedKeys(mon));const pn=periodNums();const days=[0,1,2,3,4].filter(i=>opt.day==null||+opt.day===i);
+ const dname=i=>{const d=addDays(parseYmd(mon),i);return`${['Monday','Tuesday','Wednesday','Thursday','Friday'][i]} ${pad(d.getDate())}/${pad(d.getMonth()+1)}/${String(d.getFullYear()).slice(2)}`};
+ const cell=b=>{if(!b.cls)return`<div class="h">NC</div>`;const L=S.lessons[b.key]||{};const room=roomOf(b,L);const pp=paperStr(b.cls);return`<div class="h">${escH([b.cls,room].filter(Boolean).join(' - '))}${pp?escH(', '+pp):''}${am.has(b.key)?' <span class="am">AMENDED</span>':''}</div><div class="k">${escH(L.kit||'')}</div>`};
+ const css=`@page{size:A4 ${opt.key?'portrait':'landscape'};margin:8mm}body{font:10pt Arial,sans-serif;margin:0;color:#000}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #000;vertical-align:top;padding:3px 5px}th{background:#FFD24D;font-size:11pt}td.pn,th.t{width:36px;background:#F5A623;text-align:center;font-weight:bold}.h{font-weight:bold;border-bottom:1px solid #999;margin-bottom:3px}.k{white-space:pre-wrap;text-align:center}.am{background:#000;color:#fff;padding:0 3px;font-size:8pt}.off{color:#555;text-align:center;vertical-align:middle;background:#eee}.foot{font-size:8pt;color:#555;margin-top:4px}.one{border:2px solid #000;padding:10px;font-size:13pt}tr.p{height:${Math.floor(170/periodNums().length)}mm}.one .k{text-align:left}`;
+ const foot=`<div class="foot">${escH(S.settings.teacher)} · printed ${fmtDT(new Date())} · ${escH(reqStatus(mon))}</div>`;
+ let body;
+ if(opt.key){const b=blocks.find(x=>x.key===opt.key);body=b?`<h2 style="margin:0 0 8px">${escH(S.settings.teacher)} · ${escH(dname(b.day))} · P${b.n}${b.last!==b.n?'–'+b.last:''}</h2><div class="one">${cell(b)}</div>`:'<p>Lesson not found</p>'}
+ else{let rows=`<tr><th class="t">${escH(S.settings.teacher)}</th>${days.map(i=>`<th>${escH(dname(i))}</th>`).join('')}</tr>`;
+  for(const n of pn){rows+=`<tr class="p"><td class="pn">${n}</td>`;for(const i of days){const date=ymd(addDays(parseYmd(mon),i));const closed=blocks.find(b=>b.day===i&&b.closed);
+    if(closed){if(n===pn[0])rows+=`<td class="off" rowspan="${pn.length}">${escH(closed.closed)}</td>`;continue}
+    const b=blocks.find(x=>x.date===date&&x.n===n);if(b)rows+=`<td rowspan="${b.last-b.n+1}">${cell(b)}</td>`}
+   rows+='</tr>'}body=`<table>${rows}</table>`}
+ return`<!doctype html><html><head><meta charset="utf-8"><title>Requisition w/c ${mon}</title><style>${css}</style></head><body>${body}${foot}</body></html>`}
+function printHtml(html){const f=h('iframe',{style:{position:'fixed',right:'0',bottom:'0',width:'0',height:'0',border:'0'}});document.body.append(f);const d=f.contentDocument;d.open();d.write(html);d.close();setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch{toast('Printing is not available here',4000)}setTimeout(()=>f.remove(),60000)},300)}
+
+/* reuse kit from Classbook and the imported history */
+function reuseDialog(cls,onPick){const q=h('input',{placeholder:'Search, e.g. cobalt chloride or 9R3'});const list=h('div',{class:'list'});
+ const pool=[];for(const[k,l]of Object.entries(S.lessons))if(l.kit&&l.kit.trim())pool.push({d:k.split('|')[0],c:l.cls,k:l.kit});for(const x of S.reqHistory)pool.push({d:x.d,c:x.c,k:x.k});
+ const y=yearOf(cls);const score=x=>x.c===cls?2:(yearOf(x.c)===y?1:0);
+ const d=modal(`Reuse kit · ${cls}`,h('div',{},q,h('div',{class:'small muted',style:{margin:'6px 0'}},`${pool.length} kit lists to choose from. Same class first, then the same year group.`),list));
+ const draw=()=>{const t=q.value.trim().toLowerCase();let r=pool.filter(x=>!t||x.k.toLowerCase().includes(t)||(x.c||'').toLowerCase()===t);r.sort((a,b)=>score(b)-score(a)||(a.d<b.d?1:-1));const seen=new Set();r=r.filter(x=>{const k=x.k.trim().toLowerCase();if(seen.has(k))return false;seen.add(k);return true}).slice(0,40);
+  list.innerHTML='';r.forEach(x=>list.append(h('div',{class:'row'},h('div',{class:'grow small'},h('b',{},`${x.c||'—'} · ${fmtDay(parseYmd(x.d))} ${x.d.slice(0,4)}`),h('div',{style:{whiteSpace:'pre-wrap'}},x.k)),h('button',{onclick:()=>{onPick(x.k,false);d.close()}},'Use'),h('button',{class:'ghost',onclick:()=>{onPick(x.k,true);d.close()}},'+ Add'))));if(!r.length)list.append(h('div',{class:'muted'},'Nothing found.'))};
+ q.oninput=draw;draw()}
+
+/* the Req tab on the tablet */
+function viewReq(m){const mon=R.week||reqDefaultWeek();const ws=parseYmd(mon);const blocks=weekBlocks(mon);const am=new Set(amendedKeys(mon));const w=S.req.weeks[mon];
+ const daySel=h('select',{style:{width:'auto'}},h('option',{value:''},'Print one day…'),[0,1,2,3,4].map(i=>h('option',{value:i},fmtDay(addDays(ws,i)))));daySel.onchange=()=>{if(daySel.value!=='')printHtml(reqSheetHtml(mon,{day:+daySel.value}));daySel.value=''};
+ m.append(h('div',{class:'row',style:{marginBottom:'8px'}},h('button',{onclick:()=>go({view:'req',week:ymd(addDays(ws,-7))},true)},'‹'),h('div',{class:'grow',style:{textAlign:'center'}},h('b',{},`Requisition · w/c ${fmtDay(ws)} ${ws.getFullYear()}`),h('div',{class:'small',style:{color:w?(am.size?'var(--warn)':'var(--ok)'):'var(--mu)'}},reqStatus(mon))),h('button',{onclick:()=>go({view:'req'},true)},'Next due'),h('button',{onclick:()=>go({view:'req',week:ymd(addDays(ws,7))},true)},'›')),
+  h('div',{class:'row',style:{marginBottom:'10px'}},h('button',{class:w&&!am.size?'':'pri',onclick:()=>{markSent(mon);toast('Marked as sent');render()}},w?(am.size?'Mark amendments sent':'Sent ✓ (mark again)'):'Mark as sent'),h('button',{onclick:()=>printHtml(reqSheetHtml(mon))},'Print week'),daySel,h('span',{class:'small muted grow'},'Usually printed from the laptop desk view. Deadline Thursday 15:45.')));
+ const pn=periodNums();const g=h('div',{class:'week',style:{gridTemplateRows:`auto ${pn.map(()=>'minmax(90px,auto)').join(' ')}`}});g.append(h('div'));
+ for(let i=0;i<5;i++)g.append(h('div',{class:'wh',style:{gridColumn:i+2,gridRow:1}},h('b',{},fmtDay(addDays(ws,i)))));
+ pn.forEach((n,ri)=>g.append(h('div',{class:'wt',style:{gridColumn:1,gridRow:ri+2}},h('b',{style:{color:'var(--tx)',fontSize:'15px'}},'P'+n))));
+ for(const b of blocks){const col=b.day+2;if(b.closed){g.append(h('div',{class:'closed',style:{gridColumn:col,gridRow:`2 / span ${pn.length}`}},b.closed));continue}
+  const row=pn.indexOf(b.n)+2,span=b.last-b.n+1;
+  if(!b.cls){g.append(h('div',{class:'ws nc',style:{gridColumn:col,gridRow:`${row} / span ${span}`}},'NC'));continue}
+  const L=lessonRec(b.key,b.cls);const pp=paperStr(b.cls);
+  const ta=h('textarea',{placeholder:'Kit…',style:{minHeight:'60px',fontSize:'14px',padding:'6px'},oninput:e=>{L.kit=e.target.value;save('lessons')}},L.kit||'');
+  const room=h('input',{value:roomOf(b,L),placeholder:'room',style:{width:'70px',minHeight:'34px',padding:'4px 6px',fontSize:'13px'},onchange:e=>{L.room=e.target.value.trim();save('lessons')}});
+  g.append(h('div',{class:'ws',style:{gridColumn:col,gridRow:`${row} / span ${span}`,'--yc':YC[yearOf(b.cls)]||'var(--p3)',justifyContent:'flex-start',gap:'4px'}},
+   h('div',{class:'row',style:{width:'100%',gap:'4px'}},h('b',{},b.cls),room,am.has(b.key)?h('span',{class:'badge',style:{background:'var(--warn)',color:'#111'}},'amended'):null),
+   pp?h('div',{class:'small muted'},'Paper: '+pp):null,ta,
+   h('div',{class:'row',style:{gap:'4px'}},h('button',{style:{minHeight:'40px'},onclick:()=>reuseDialog(b.cls,(k,add)=>{L.kit=add&&L.kit?L.kit+'\n'+k:k;save('lessons');render()})},'Reuse'),h('button',{class:'ghost',style:{minHeight:'40px'},onclick:()=>printHtml(reqSheetHtml(mon,{key:b.key}))},'Print'))))}
+ m.append(g)}
+
+/* weekly deadline reminder: Thursday 15:45 for next week's sheet */
+function reqReminderCheck(){if(!S.settings.reqReminder)return;const now=new Date();const mon=ymd(weekStart(addDays(now,7)));if(![0,1,2,3,4].some(k=>isPupilDay(addDays(parseYmd(mon),k))))return;if(S.req.weeks[mon]||S.reminders.some(r=>r.req===mon))return;
+ const due=at(addDays(weekStart(now),3),'15:45');if(due<now)return;
+ S.reminders.push({id:uid(),text:`Requisition for w/c ${fmtDay(parseYmd(mon))} due 15:45`,pid:null,cls:null,due:due.toISOString(),rule:'Requisition deadline',created:now.toISOString(),done:false,fired:false,snoozes:0,req:mon});save('reminders')}
+
+/* laptop desk view card */
+function deskReqCard(){const D=DESK.data;const ws0=withData(D,()=>reqDefaultWeek());const wk=h('input',{type:'date',value:ws0,style:{width:'auto'}});const day=h('select',{style:{width:'auto'}},h('option',{value:''},'Whole week'),['Mon','Tue','Wed','Thu','Fri'].map((d,i)=>h('option',{value:i},d)));
+ const sent=h('input',{type:'checkbox',style:{width:'auto',minHeight:0}});const st=h('div',{class:'small muted'});const mon=()=>ymd(weekStart(parseYmd(wk.value||ws0)));const upd=()=>{st.textContent=withData(D,()=>reqStatus(mon()))};wk.onchange=upd;upd();
+ return h('div',{class:'card'},h('h3',{style:{marginTop:0}},'Science requisition'),h('div',{class:'row'},h('span',{},'Week containing'),wk,day,h('button',{class:'pri',onclick:()=>{printHtml(withData(D,()=>reqSheetHtml(mon(),{day:day.value===''?null:+day.value})));if(sent.checked){DESK.sent[mon()]={at:new Date().toISOString(),kits:withData(D,()=>snapshotKits(mon()))};toast('Will be marked as sent when you bring the return file to the tablet',4000)}}},'Print')),st,
+  h('label',{class:'row',style:{color:'var(--tx)'}},sent,'Mark this week as sent (goes back in the return file)'))}
+
+/* bring in the old Excel history (converted to JSON) */
+function importReqHistory(o){const today=ymd(new Date());const items=o.items||[];S.reqHistory=items.filter(x=>x.d<today);let notes=0;
+ for(const x of items.filter(x=>x.d>=today)){const c=lessonCtx(x.d,x.p);if(!c||!c.cls||(x.c&&x.c!==c.cls))continue;const L=lessonRec(c.key,c.cls);if(!(L.note||'').includes(x.k)){L.note=(L.note?L.note+'\n':'')+x.k;notes++}}
+ save('reqHistory','lessons');modal('Requisition history imported',h('p',{},`${S.reqHistory.length} past kit lists are ready to reuse. ${notes} note${notes===1?'':'s'} added to upcoming lessons.`),{onclose:render})}
 
 /* ---------- retention (GDPR) ---------- */
 function purgeLeavers(){const cut=ymd(addDays(new Date(),-S.settings.retentionDays));let n=0;for(const p of Object.values(S.pupils)){if(p.archived&&p.leftOn&&p.leftOn<cut){const id=p.id;delete S.pupils[id];S.comments=S.comments.filter(c=>c.pid!==id);delete S.sw[id];S.reminders=S.reminders.filter(r=>r.pid!==id);for(const l of Object.values(S.lessons))delete l.eff[id];for(const mb of Object.values(S.markbook))for(const c of Object.values(mb.cells))delete c[id];for(const s of Object.values(S.seating))for(const[k,v]of Object.entries(s.seats))if(v===id)delete s.seats[k];n++}}if(n)saveAll();return n}
 
 /* ---------- boot ---------- */
-async function boot(){await DB.open();const all=await DB.getAll();S=Object.keys(all).length?migrate(all):freshState();ensureClasses();if(PRELOAD&&S.meta.preload!==PRELOAD.v){importRows(PRELOAD.rows);S.meta.preload=PRELOAD.v}purgeLeavers();await saveAll();
+async function boot(){await DB.open();const all=await DB.getAll();SYNCDIR=all.syncDir||null;delete all.syncDir;S=Object.keys(all).length?migrate(all):freshState();ensureClasses();if(PRELOAD&&S.meta.preload!==PRELOAD.v){importRows(PRELOAD.rows);S.meta.preload=PRELOAD.v}purgeLeavers();await saveAll();
  if(DB.mem)toast('Storage unavailable here — changes will not be kept',6000);
  if('serviceWorker'in navigator&&location.protocol==='https:'&&!/claudeusercontent|claude\.ai/.test(location.host)){navigator.serviceWorker.register('sw.js').then(r=>{swReg=r}).catch(()=>{})}
- if(location.hash==='#desk')R={view:'desk'};history.replaceState(R,'');keepAwake();render();refreshAlerts();if(lockOn())showLock();checkReminders();setInterval(checkReminders,15000)}
+ if(location.hash==='#desk')R={view:'desk'};history.replaceState(R,'');keepAwake();reqReminderCheck();render();refreshAlerts();if(lockOn())showLock();checkReminders();setInterval(checkReminders,15000)}
 boot();
 </script>
 </body>
