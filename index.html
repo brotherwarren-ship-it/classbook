@@ -105,7 +105,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 <script>
 'use strict';
 /* ===== Classbook — Phase 1. Zero dependencies. Data lives only in this browser (IndexedDB). ===== */
-const APP_VERSION='3.4.1';
+const APP_VERSION='3.5.0';
 const SCHEMA=4; // bump + add a MIGRATIONS entry whenever the stored data shape changes
 
 /* ---------- helpers ---------- */
@@ -552,10 +552,30 @@ function setHomework(c,after){
    save('homework');toast(`Homework set · due ${fmtDT(dueD)}`);after?after():render()}}]})}
 function hwHere(c){return hwFor(c.cls).filter(x=>x.dueDate<=c.date).sort((a,b)=>a.due<b.due?1:-1).slice(0,6)}
 function curHw(c){const list=hwHere(c);return list.find(x=>x.id===HWSEL)||list.find(x=>x.dueKey===c.key)||list[0]||null}
+
+// Collect a homework that was briefed in class but never set in Classbook
+function adhocHomework(c){const prev=c.first?slotsBack(c):null;
+ const t=h('input',{placeholder:'What was it? e.g. Revision mind map (optional)'}),ins=h('textarea',{placeholder:'Instructions (optional)',style:{minHeight:'60px'}});
+ const tm=h('input',{type:'checkbox',style:{width:'auto',minHeight:0}});
+ modal(`Collect homework · ${c.cls}`,h('div',{},h('p',{class:'small muted'},'For homework you briefed in class but didn’t set in Classbook. It is recorded as due this lesson, and you go straight to collecting it.'),
+  h('label',{},'Title'),t,h('label',{},'Instructions'),ins,h('label',{class:'row'},tm,'Still needs posting on Teams'),
+  h('p',{class:'small muted'},'Leave the title blank if you’re short of time: a To-do reminds you to add the details later.')),
+  {actions:[{label:'Start collecting',cls:'pri',fn:()=>{const title=t.value.trim();const due=c.first?c.first.start:new Date();
+   const x={id:uid(),cls:c.cls,title:title||`Homework (set ${prev?fmtDay(prev):'earlier'})`,instr:ins.value.trim(),setKey:null,set:(prev||new Date()).toISOString(),due:due.toISOString(),dueDate:ymd(due),dueKey:c.key||null,teams:!tm.checked,adhoc:true,ex:{},rem:{}};
+   S.homework.push(x);HWSEL=x.id;HWPAINT='M';
+   if(!title&&S.todos){S.todos.push({id:'t'+uid(),task:`Add details for ${c.cls} homework collected ${fmtDay(due)}`,pid:null,by:null,deadline:null,deadlineText:null,pri:1,src:'homework',evidence:'',forMe:true,kind:'action',status:'open',hw:x.id,created:new Date().toISOString()});save('todos')}
+   save('homework');toast('Tap only the exceptions: Missing, Incomplete');render()}}]})}
+function slotsBack(c){// the previous lesson with this group, as a guess for when it was set
+ const d0=midnight(c.first.start);for(let i=0;i<21;i++){const d=addDays(d0,-i);const sl=daySlots(d).filter(s=>s.type==='period'&&s.cls===c.cls&&s.end<=c.first.start);if(sl.length)return sl[sl.length-1].start}return null}
+function editHomework(x){const t=h('input',{value:x.title}),ins=h('textarea',{style:{minHeight:'80px'}},x.instr||'');
+ modal('Homework details',h('div',{},h('label',{},'Title'),t,h('label',{},'Instructions'),ins),{actions:[{label:'Save',cls:'pri',fn:()=>{if(!t.value.trim())return false;const old=x.title;x.title=t.value.trim();x.instr=ins.value.trim();
+  for(const r of S.reminders)if(r.hw===x.id)r.text=r.text.replace(`Chase HW: ${old} (`,`Chase HW: ${x.title} (`);
+  for(const td of S.todos||[])if(td.hw===x.id&&td.status==='open'){td.status='done';td.doneAt=new Date().toISOString()}
+  save('homework','reminders','todos');render()}}]})}
 function hwBar(c){const list=hwHere(c);const x=curHw(c);
- if(!x)return h('div',{class:'row',style:{marginTop:'10px'}},h('span',{class:'muted grow'},'No homework due for this class yet.'),h('button',{class:'pri',onclick:()=>setHomework(c)},'Set homework'));
+ if(!x)return h('div',{class:'row',style:{marginTop:'10px'}},h('span',{class:'muted grow'},'No homework due for this class yet.'),h('button',{onclick:()=>adhocHomework(c)},'Collect one not in Classbook'),h('button',{class:'pri',onclick:()=>setHomework(c)},'Set homework'));
  const e=Object.values(x.ex);
- return h('div',{style:{marginTop:'10px'}},h('div',{class:'row'},list.map(y=>h('button',{class:'chip'+(y===x?' on':''),onclick:()=>{HWSEL=y.id;render()}},`${y.title} · due ${fmtDay(new Date(y.due))}`))),
+ return h('div',{style:{marginTop:'10px'}},h('div',{class:'row'},list.map(y=>h('button',{class:'chip'+(y===x?' on':''),onclick:()=>{HWSEL=y.id;render()}},`${y.title} · due ${fmtDay(new Date(y.due))}`)),h('button',{class:'chip',onclick:()=>adhocHomework(c)},'+ Collect one not in Classbook')),
   h('div',{class:'row pal',style:{marginTop:'8px'}},[['M','Missing'],['I','Incomplete'],['IN','Handed in now'],['X','Undo']].map(([k,l])=>h('button',{class:HWPAINT===k?'on':'',onclick:()=>{HWPAINT=k;render()}},l))),
   h('div',{class:'small muted',style:{marginTop:'6px'}},`Everyone counts as handed in — tap only exceptions. ${e.filter(v=>v.s==='M').length} missing · ${e.filter(v=>v.s==='I').length} incomplete · ${e.filter(v=>!v.in).length} still to chase.`))}
 function hwStat(c,pid){const x=curHw(c);const e=x&&x.ex[pid];return e?(e.in?'R':e.s):''}
@@ -567,8 +587,8 @@ function hwTap(c,pid){const x=curHw(c);if(!x)return;const e=x.ex[pid];const remO
   const r={id:uid(),text:`Chase HW: ${x.title} (${HWPAINT==='M'?'missing':'incomplete'})`,pid,cls:c.cls,due:when.toISOString(),rule:nx?`Next lesson with ${c.cls}`:'Tomorrow',created:new Date().toISOString(),done:false,fired:false,snoozes:0,hw:x.id};S.reminders.push(r);x.rem[pid]=r.id}
  save('homework','reminders');render()}
 function viewHomework(m){const all=S.homework.slice().sort((a,b)=>a.due<b.due?1:-1);const now=new Date();
- const item=x=>{const e=Object.values(x.ex);return h('div',{class:'row'},h('div',{class:'grow'},h('b',{},`${x.cls} · ${x.title}`),h('div',{class:'small muted'},`Due ${fmtDT(new Date(x.due))} · ${x.teams?'on Teams ✓':'not on Teams yet'}${e.length?` · ${e.filter(v=>v.s==='M').length} missing, ${e.filter(v=>v.s==='I').length} incomplete, ${e.filter(v=>!v.in).length} to chase`:''}`)),
-  h('button',{onclick:()=>copyText(hwText(x))},'Copy for Teams'),h('button',{class:x.teams?'':'pri',onclick:()=>{x.teams=!x.teams;save('homework');render()}},x.teams?'Posted ✓':'Mark posted'),
+ const item=x=>{const e=Object.values(x.ex);return h('div',{class:'row'},h('div',{class:'grow'},h('b',{},`${x.cls} · ${x.title}`,x.adhoc?h('span',{class:'small muted'},' · collected ad hoc'):''),h('div',{class:'small muted'},`Due ${fmtDT(new Date(x.due))} · ${x.teams?'on Teams ✓':'not on Teams yet'}${e.length?` · ${e.filter(v=>v.s==='M').length} missing, ${e.filter(v=>v.s==='I').length} incomplete, ${e.filter(v=>!v.in).length} to chase`:''}`)),
+  h('button',{onclick:()=>editHomework(x)},'Edit'),h('button',{onclick:()=>copyText(hwText(x))},'Copy for Teams'),h('button',{class:x.teams?'':'pri',onclick:()=>{x.teams=!x.teams;save('homework');render()}},x.teams?'Posted ✓':'Mark posted'),
   h('button',{class:'ghost',onclick:async()=>{if(await confirmBox(`Delete "${x.title}" and its records?`,'Delete')){S.homework=S.homework.filter(y=>y!==x);S.reminders=S.reminders.filter(r=>r.hw!==x.id);save('homework','reminders');render()}}},'🗑'))};
  const codes=Object.keys(S.classes).sort((a,b)=>yearOf(a)-yearOf(b)||a.localeCompare(b));const sec=(t,list,empty)=>h('div',{class:'card'},h('h3',{style:{marginTop:0}},t),list.length?h('div',{class:'list'},list.map(item)):h('div',{class:'muted'},empty));
  m.append(h('div',{class:'row'},h('h2',{class:'grow'},'Homework'),h('select',{style:{width:'auto'},onchange:e=>{const v=e.target.value;e.target.value='';if(v)setHomework({cls:v})}},h('option',{value:''},'+ Set homework for…'),codes.map(c=>h('option',{value:c},c)))),
