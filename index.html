@@ -42,6 +42,10 @@ main{padding:12px;max-width:1600px;margin:0 auto}
 .wh.today{box-shadow:inset 0 0 0 2px var(--ac)}
 .ev{font-size:12px;color:var(--warn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev.report{color:#ff8fb1}
+.ev.task{color:#bfe0ff;background:rgba(90,169,255,.22);font-weight:800;border-radius:5px;padding:1px 5px;margin-top:2px}
+dialog.wide{width:min(1180px,99vw)}
+.mini .week{gap:3px}.mini .wh{min-height:0;padding:4px 6px}.mini .ws{min-height:38px;padding:3px 7px;border-left-width:5px}.mini .ws b{font-size:14px}.mini .wt{font-size:11px;padding:2px}.mini .thin{min-height:18px;width:100%;text-align:left;border:0;color:var(--mu)}.mini .past{opacity:.35}
+.mini button.thin:not(.past):hover,.mini .ws:not(.past):hover,.mini .wh:hover{outline:2px solid var(--ac)}
 .wt{color:var(--mu);font-size:12px;padding:4px 2px;text-align:right}
 .ws{border-radius:10px;padding:6px 10px;background:var(--p1);border:1px solid var(--p3);border-left:7px solid var(--yc,var(--p3));min-height:64px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;width:100%}
 .ws b{font-size:19px}
@@ -105,7 +109,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 <script>
 'use strict';
 /* ===== Classbook — Phase 1. Zero dependencies. Data lives only in this browser (IndexedDB). ===== */
-const APP_VERSION='3.5.0';
+const APP_VERSION='3.6.0';
 const SCHEMA=4; // bump + add a MIGRATIONS entry whenever the stored data shape changes
 
 /* ---------- helpers ---------- */
@@ -278,29 +282,32 @@ function confirmBox(msg,yes='Yes'){return new Promise(res=>{let ok=false;modal('
 /* ---------- WEEK VIEW ---------- */
 function weekStart(d){const x=midnight(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
 function defaultWeek(){const now=new Date();let d=midnight(now);if(d.getDay()===6)d=addDays(d,2);else if(d.getDay()===0)d=addDays(d,1);const ws=weekStart(d);if(![0,1,2,3,4].some(i=>isPupilDay(addDays(ws,i))))for(let i=0;i<150;i++){const x=addDays(d,i);if(isPupilDay(x))return ymd(weekStart(x))}return ymd(ws)}
-function viewWeek(m){const ws=parseYmd(R.week||defaultWeek());const now=new Date();const bells=S.settings.bells;
- if(!Object.keys(S.pupils).length)m.append(h('div',{class:'card'},h('b',{},'No pupils yet. '),'Import your Arbor export, or load made-up sample data to try things out. ',h('button',{class:'pri',onclick:()=>go({view:'settings'})},'Go to Data')));
- backupNag(m);
- m.append(h('div',{class:'row',style:{marginBottom:'8px'}},h('button',{onclick:()=>go({view:'week',week:ymd(addDays(ws,-7))},true)},'‹'),h('div',{class:'grow',style:{textAlign:'center',fontWeight:700}},`Week of ${fmtDay(ws)} ${ws.getFullYear()}`,h('div',{class:'small muted'},(termOn(addDays(ws,2))||{}).name||'')),h('button',{onclick:()=>go({view:'week'},true)},'This week'),h('button',{onclick:()=>go({view:'week',week:ymd(addDays(ws,7))},true)},'›')));
- const g=h('div',{class:'week',style:{gridTemplateRows:`auto ${bells.map(b=>b.type==='period'?'minmax(70px,auto)':'auto').join(' ')}`}});
+function weekGrid(ws,pick){const now=new Date();const bells=S.settings.bells;
+ const g=h('div',{class:'week',style:{gridTemplateRows:`auto ${bells.map(b=>b.type==='period'?(pick?'minmax(38px,auto)':'minmax(70px,auto)'):'auto').join(' ')}`}});
  g.append(h('div'));
  for(let i=0;i<5;i++){const d=addDays(ws,i);const ev=eventsOn(d);
-  g.append(h('button',{class:'wh'+(ymd(d)===ymd(now)?' today':''),style:{gridColumn:i+2,gridRow:1},onclick:()=>dayEvents(d)},h('div',{style:{fontWeight:700}},fmtDay(d)),ev.slice(0,2).map(e=>h('div',{class:'ev'+(e.k==='report'?' report':'')},e.t)),ev.length>2?h('div',{class:'ev muted'},`+${ev.length-2} more`):null))}
+  const tk=dayTodos(d);const lines=[...tk.map(t=>h('div',{class:'ev task'},'☐ '+t.task)),...ev.map(e=>h('div',{class:'ev'+(e.k==='report'?' report':'')},e.t))];const maxL=pick?2:3;
+  g.append(h('button',{class:'wh'+(ymd(d)===ymd(now)?' today':'')+(pick&&d<midnight(now)?' past':''),style:{gridColumn:i+2,gridRow:1},onclick:()=>pick?pick.day(d):dayEvents(d)},h('div',{style:{fontWeight:700}},fmtDay(d)),lines.slice(0,maxL),lines.length>maxL?h('div',{class:'ev muted'},`+${lines.length-maxL} more`):null))}
  bells.forEach((b,bi)=>g.append(h('div',{class:'wt',style:{gridColumn:1,gridRow:bi+2}},b.type==='period'?h('b',{style:{color:'var(--tx)',fontSize:'15px'}},b.label):'',h('div',{},b.s))));
  for(let i=0;i<5;i++){const d=addDays(ws,i);const col=i+2;
   if(!isPupilDay(d)){g.append(h('div',{class:'closed',style:{gridColumn:col,gridRow:`2 / span ${bells.length}`}},offLabel(d)));continue}
   let last=null;
   bells.forEach((b,bi)=>{const row=bi+2;
-   if(b.type!=='period'){last=null;let txt=b.label;if(b.type==='briefing'&&!S.settings.briefingDays.includes(d.getDay()))txt='';if(b.type==='reg')txt=`${b.label} · ${S.settings.tutor}`;g.append(h('div',{class:'thin',style:{gridColumn:col,gridRow:row}},txt));return}
+   if(b.type!=='period'){last=null;let txt=b.label;if(b.type==='briefing'&&!S.settings.briefingDays.includes(d.getDay()))txt='';if(b.type==='reg')txt=`${b.label} · ${S.settings.tutor}`;const s0=at(d,b.s);const tq=slotTodos(s0,at(d,b.e));g.append(pick&&txt?h('button',{class:'thin'+(s0<now?' past':''),style:{gridColumn:col,gridRow:row},onclick:()=>pick.slot(d,b,b.label)},txt,tq?h('span',{style:{color:'var(--ac)',fontWeight:800,marginLeft:'6px'}},'☑'+tq):''):h('div',{class:'thin',style:{gridColumn:col,gridRow:row}},txt,tq?h('span',{style:{color:'var(--ac)',fontWeight:800,marginLeft:'6px'}},'☑'+tq):''));return}
    const cls=clsAt(d,b.n);
    if(last&&cls&&last.cls===cls&&bells[bi-1]&&bells[bi-1].type==='period'){last.span++;last.el.style.gridRow=`${last.row} / span ${last.span}`;last.endB=b;last.upd();return}
    const st={cls,row,span:1,startB:b,endB:b};
-   const el=h('button',{class:'ws'+(cls?'':' nc'),style:{gridColumn:col,gridRow:row,'--yc':YC[yearOf(cls)]||'var(--p3)'},onclick:()=>go({view:'lesson',date:ymd(d),n:b.n})});
-   st.el=el;st.upd=()=>{const key=`${ymd(d)}|P${st.startB.n}`;const L=S.lessons[key];const s0=at(d,st.startB.s),e0=at(d,st.endB.e);el.classList.toggle('now',now>=s0&&now<e0);const rem=cls?openReminders(r=>r.cls===cls).length:0;el.innerHTML='';el.append(h('b',{},cls||'NC'),h('div',{class:'small muted'},`${st.startB.s}–${st.endB.e}`,S.classes[cls]?.room?` · ${S.classes[cls].room}`:''),h('div',{class:'small'},L?.rec?'✓ AtL ':'',S.homework.some(x=>x.dueKey===key)?'📚 ':'',L?.note?'✎ ':'',L?.kit?'⚗ ':'',rem?`🔔${rem}`:''))};st.upd();
+   const el=h('button',{class:'ws'+(cls?'':' nc'),style:{gridColumn:col,gridRow:row,'--yc':YC[yearOf(cls)]||'var(--p3)'},onclick:()=>pick?pick.slot(d,st.startB,cls||'free'):go({view:'lesson',date:ymd(d),n:b.n})});
+   st.el=el;st.upd=()=>{const key=`${ymd(d)}|P${st.startB.n}`;const L=S.lessons[key];const s0=at(d,st.startB.s),e0=at(d,st.endB.e);el.classList.toggle('now',now>=s0&&now<e0);if(pick)el.classList.toggle('past',s0<now);const tq=slotTodos(s0,e0);const rem=cls?openReminders(r=>r.cls===cls).length:0;el.innerHTML='';el.append(h('b',{},cls||'NC'),h('div',{class:'small muted'},`${st.startB.s}–${st.endB.e}`,S.classes[cls]?.room?` · ${S.classes[cls].room}`:''),h('div',{class:'small'},L?.rec?'✓ AtL ':'',S.homework.some(x=>x.dueKey===key)?'📚 ':'',L?.note?'✎ ':'',L?.kit?'⚗ ':'',rem?`🔔${rem} `:'',tq?`☑${tq}`:''))};st.upd();
    last=cls?st:null;g.append(el)})}
- m.append(g);
+ return g}
+function viewWeek(m){const ws=parseYmd(R.week||defaultWeek());const now=new Date();const bells=S.settings.bells;
+ if(!Object.keys(S.pupils).length)m.append(h('div',{class:'card'},h('b',{},'No pupils yet. '),'Import your Arbor export, or load made-up sample data to try things out. ',h('button',{class:'pri',onclick:()=>go({view:'settings'})},'Go to Data')));
+ backupNag(m);
+ m.append(h('div',{class:'row',style:{marginBottom:'8px'}},h('button',{onclick:()=>go({view:'week',week:ymd(addDays(ws,-7))},true)},'‹'),h('div',{class:'grow',style:{textAlign:'center',fontWeight:700}},`Week of ${fmtDay(ws)} ${ws.getFullYear()}`,h('div',{class:'small muted'},(termOn(addDays(ws,2))||{}).name||'')),h('button',{onclick:()=>go({view:'week'},true)},'This week'),h('button',{onclick:()=>go({view:'week',week:ymd(addDays(ws,7))},true)},'›')));
+ m.append(weekGrid(ws));
  const notes=monthNotes(addDays(ws,2));if(notes.length)m.append(h('div',{class:'card small',style:{marginTop:'12px'}},h('b',{},'This month: '),notes.map(n=>n.t).join(' · ')))}
-function dayEvents(d){const ev=eventsOn(d);modal(fmtDay(d)+' '+d.getFullYear(),h('div',{class:'list'},ev.length?ev.map(e=>h('div',{},h('span',{class:'ev'+(e.k==='report'?' report':''),style:{whiteSpace:'normal'}},e.t))):h('div',{class:'muted'},offLabel(d)||'No calendar events.')))}
+function dayEvents(d){const ev=eventsOn(d);const tk=dayTodos(d);let dlg;const re=()=>{dlg&&dlg.close();render()};dlg=modal(fmtDay(d)+' '+d.getFullYear(),h('div',{},tk.length?h('div',{class:'list',style:{marginBottom:'10px'}},tk.map(t=>h('div',{class:'row'},h('b',{class:'grow ev task',style:{whiteSpace:'normal'}},'☐ '+t.task),h('button',{onclick:()=>{dlg.close();assignDialog(t)}},'Move…'),h('button',{class:'pri',onclick:()=>{finishTodo(t,'done');re()}},'Done')))):'',h('div',{class:'list'},ev.length?ev.map(e=>h('div',{},h('span',{class:'ev'+(e.k==='report'?' report':''),style:{whiteSpace:'normal'}},e.t))):h('div',{class:'muted'},offLabel(d)||'No calendar events.'))))}
 function backupNag(m){if(!Object.keys(S.pupils).length)return;const lb=S.meta.lastBackup?new Date(S.meta.lastBackup):null;if(!lb||(Date.now()-lb)>7*864e5)m.append(h('div',{class:'card row',style:{borderColor:'var(--warn)'}},h('div',{class:'grow'},'Backup due — ',lb?`last one ${fmtDay(lb)}.`:'no backup saved yet.'),h('button',{class:'pri',onclick:backupDialog},'Save backup')))}
 
 /* ---------- LESSON VIEW (seating plan) ---------- */
@@ -815,34 +822,41 @@ const todoRem=t=>t.remId&&S.reminders.find(r=>r.id===t.remId);
 function todoSyncState(){let ch=false;for(const t of S.todos){const r=todoRem(t);if(t.status==='open'&&r&&r.done){t.status='done';t.doneAt=r.doneAt||new Date().toISOString();ch=true}}if(ch)save('todos');return ch}
 function reopenTodo(t){const r=todoRem(t);if(r&&r.done){S.reminders=S.reminders.filter(x=>x!==r);delete t.remId}t.status='open';delete t.doneAt;save('todos','reminders');render()}
 function todoLabel(t){return t.task.length>90?t.task.slice(0,88)+'…':t.task}
-function scheduleTodo(t,when,rule){let r=todoRem(t);if(!r){r={id:uid(),text:todoLabel(t),pid:t.pid||null,cls:null,todo:t.id,created:new Date().toISOString(),done:false,fired:false,snoozes:0};S.reminders.push(r);t.remId=r.id}
+function dayTodos(d){const k=ymd(d);return(S.todos||[]).filter(t=>t.status==='open'&&t.day===k)}
+function slotTodos(s0,e0){return(S.todos||[]).filter(t=>{if(t.status!=='open')return false;const r=todoRem(t);if(!r||r.done)return false;const w=new Date(r.due);return w>=s0&&w<e0}).length}
+function planDay(t,d){const r=todoRem(t);if(r){S.reminders=S.reminders.filter(x=>x!==r);delete t.remId}t.day=ymd(d);t.status='open';save('todos','reminders');refreshAlerts();renderTop();toast(`On ${fmtDay(d)} · shown at the top of the week view`)}
+function scheduleTodo(t,when,rule){delete t.day;let r=todoRem(t);if(!r){r={id:uid(),text:todoLabel(t),pid:t.pid||null,cls:null,todo:t.id,created:new Date().toISOString(),done:false,fired:false,snoozes:0};S.reminders.push(r);t.remId=r.id}
  r.due=when.toISOString();r.rule=rule;r.fired=false;r.done=false;t.status='open';save('todos','reminders');refreshAlerts();renderTop();toast(`Planned · ${rule} · ${fmtDT(when)}`)}
 function finishTodo(t,status){t.status=status;t.doneAt=new Date().toISOString();const r=todoRem(t);if(r){if(status==='done'){r.done=true;r.doneAt=t.doneAt}else S.reminders=S.reminders.filter(x=>x!==r)}save('todos','reminders');refreshAlerts();render()}
 function keepTodo(t){const o=timingOptions({}).find(x=>x.key==='free');if(o)scheduleTodo(t,o.when,o.label);else{t.status='open';save('todos');toast('Kept · no free period found, so it is unplanned')}render()}
-// Assign: the usual timing choices, or tap a day and a lesson
-function assignDialog(t,after){const re=after||render;const opts=timingOptions({}).filter(o=>o.key!=='eol');const days=[];let d=midnight(new Date());for(let i=0;days.length<10&&i<40;i++,d=addDays(d,1))if(isPupilDay(d))days.push(d);
- const slotBox=h('div',{class:'list'});let dlg;
- const showDay=day=>{slotBox.innerHTML='';const now=new Date();const sl=daySlots(day).filter(s=>s.end>now);const eod=at(day,'15:50');
-  [...sl.map(s=>({when:s.start,label:s.type==='period'?`${s.label} · ${s.cls||'free'}`:s.label})),{when:eod,label:'After school'}].filter(o=>o.when>now).forEach(o=>slotBox.append(h('button',{style:{textAlign:'left'},onclick:()=>{scheduleTodo(t,o.when,`${fmtDay(day)} · ${o.label}`);dlg.close();re()}},h('b',{},hm(o.when)),' ',o.label)))};
- const body=h('div',{},h('p',{class:'small muted'},todoLabel(t)),h('div',{class:'list'},opts.map(o=>h('button',{style:{textAlign:'left'},onclick:()=>{scheduleTodo(t,o.when,o.label);dlg.close();re()}},h('b',{},o.label),h('div',{class:'small muted'},o.detail)))),
-  h('h3',{},'Or pick a day and lesson'),h('div',{class:'row',style:{flexWrap:'wrap'}},days.map(x=>h('button',{class:'chip',onclick:e=>{e.currentTarget.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));e.currentTarget.classList.add('on');showDay(x)}},fmtDay(x)+(t.deadline===ymd(x)?' ⚑':'')))),slotBox);
- dlg=modal('When will you do it?',body)}
+// Assign: quick timing choices, or tap a lesson / break / day heading on a mini week timetable
+function assignDialog(t,after){const re=after||render;let ws=weekStart(t.day?parseYmd(t.day):t.deadline&&t.deadline>=ymd(new Date())?parseYmd(t.deadline):new Date());if(!isPupilDay(addDays(ws,2))&&!t.day&&!t.deadline){const n=parseYmd(defaultWeek());ws=weekStart(n)}
+ let dlg;const done=()=>{dlg.close();re()};const now=new Date();
+ const pick={slot:(d,b,label)=>{const w=at(d,b.s);if(w<now){toast('That time has passed');return}scheduleTodo(t,w,`${fmtDay(d)} · ${b.type==='period'?b.label+' · '+label:label}`);done()},
+  day:d=>{if(d<midnight(now)){toast('That day has passed');return}planDay(t,d);done()}};
+ const holder=h('div',{class:'mini'});
+ const draw=()=>{holder.innerHTML='';holder.append(h('div',{class:'row',style:{marginBottom:'6px'}},h('button',{onclick:()=>{ws=addDays(ws,-7);draw()}},'‹'),h('div',{class:'grow',style:{textAlign:'center',fontWeight:700}},`Week of ${fmtDay(ws)}`,h('div',{class:'small muted'},(termOn(addDays(ws,2))||{}).name||'')),h('button',{onclick:()=>{ws=weekStart(new Date());draw()}},'This week'),h('button',{onclick:()=>{ws=addDays(ws,7);draw()}},'›')),weekGrid(ws,pick))};
+ const quick=timingOptions({}).filter(o=>o.key!=='eol').slice(0,5);
+ dlg=modal('Plan this task',h('div',{},h('p',{style:{margin:'0 0 6px'}},h('b',{},t.task)),t.deadline||t.deadlineText?h('div',{class:'small',style:{color:'var(--warn)',marginBottom:'6px'}},'Deadline: '+(t.deadline?fmtDay(parseYmd(t.deadline)):t.deadlineText)):'',
+  h('div',{class:'row',style:{flexWrap:'wrap',marginBottom:'8px'}},quick.map(o=>h('button',{class:'chip',onclick:()=>{scheduleTodo(t,o.when,o.label);done()}},h('b',{},o.label),' ',h('span',{class:'small muted'},o.detail)))),
+  h('div',{class:'small muted',style:{marginBottom:'6px'}},'Tap a lesson, free period or break to do it then (it will remind you). Tap a day’s heading to put it on that day: it shows in bold blue at the top of the week view.'),holder));
+ dlg.classList.add('wide');draw()}
 function todoDetail(t){const p=t.pid&&P(t.pid);modal('Task',h('div',{},h('p',{},h('b',{},t.task)),
  t.evidence?h('p',{class:'small'},'“'+t.evidence+'”'):null,h('div',{class:'small muted'},[t.src,t.by?'from '+t.by:'',t.deadlineText?'deadline: '+t.deadlineText:''].filter(Boolean).join(' · ')),
  p?h('button',{style:{marginTop:'8px'},onclick:()=>pupilPanel(p.id,null)},'Open '+pname(p)):t.student?h('div',{class:'small muted'},'Pupil: '+t.student+' (not one of yours)'):null))}
 function todoRow(t){const r=todoRem(t);const p=t.pid&&P(t.pid);const late=t.deadline&&t.deadline<ymd(new Date())&&t.status!=='done';
- const meta=[t.status==='inbox'&&t.kind==='info'?'ℹ FYI':t.status==='inbox'&&t.kind==='watch'?'👁 watch for':null,t.read?'read':null,t.pri===0?'❗ high':null,t.deadline?`${late?'⚠ ':''}by ${fmtDay(parseYmd(t.deadline))}`:t.deadlineText?(/^(by|before|after|week|w\/b|asap)/i.test(t.deadlineText)?t.deadlineText:'by '+t.deadlineText):null,r&&t.status==='open'?'⏰ '+fmtDT(new Date(r.due)):null,p?short(p):null,t.src].filter(Boolean).join(' · ');
+ const meta=[t.status==='inbox'&&t.kind==='info'?'ℹ FYI':t.status==='inbox'&&t.kind==='watch'?'👁 watch for':null,t.read?'read':null,t.pri===0?'❗ high':null,t.deadline?`${late?'⚠ ':''}by ${fmtDay(parseYmd(t.deadline))}`:t.deadlineText?(/^(by|before|after|week|w\/b|asap)/i.test(t.deadlineText)?t.deadlineText:'by '+t.deadlineText):null,r&&t.status==='open'?'⏰ '+fmtDT(new Date(r.due)):t.day&&t.status==='open'?'📅 '+fmtDay(parseYmd(t.day))+' (all day)':null,p?short(p):null,t.src].filter(Boolean).join(' · ');
  const B=(l,f,c)=>h('button',{class:c||'',onclick:e=>{e.stopPropagation();f()}},l);
  const kind=t.kind||'action';const acts=t.status==='inbox'&&kind==='info'?[B('Make task',()=>{t.kind='action';save('todos');render()}),B('Got it',()=>{t.read=true;finishTodo(t,'cleared')},'pri')]
   :t.status==='inbox'&&kind==='watch'?[B('Clear',()=>finishTodo(t,'cleared'),'ghost'),B('Plan…',()=>assignDialog(t)),B('Keep',()=>{t.status='watch';save('todos');render()},'pri')]
   :t.status==='watch'?[B('Archive',()=>finishTodo(t,'cleared'),'ghost'),B('Make task',()=>assignDialog(t))]
   :t.status==='inbox'?[B('Clear',()=>finishTodo(t,'cleared'),'ghost'),B('Plan…',()=>assignDialog(t)),B('Keep',()=>keepTodo(t),'pri')]
-  :t.status==='open'?[B('Clear',()=>finishTodo(t,'cleared'),'ghost'),r?B('Snooze',()=>snoozeDialog(r,()=>{t.status='open';render()})):null,B(r?'Move…':'Plan…',()=>assignDialog(t)),B('Done',()=>finishTodo(t,'done'),'pri')]
+  :t.status==='open'?[B('Clear',()=>finishTodo(t,'cleared'),'ghost'),r?B('Snooze',()=>snoozeDialog(r,()=>{t.status='open';render()})):null,B(r||t.day?'Move…':'Plan…',()=>assignDialog(t)),B('Done',()=>finishTodo(t,'done'),'pri')]
   :[B('Undo',()=>reopenTodo(t),'ghost')];
  return h('div',{class:'row',style:{opacity:t.forMe||t.status!=='inbox'?1:.6}},h('label',{class:'row',style:{margin:0}},t.status==='inbox'||t.status==='watch'?null:h('input',{type:'checkbox',style:{width:'26px',height:'26px',minHeight:0},checked:t.status==='done',onchange:e=>e.target.checked?finishTodo(t,'done'):reopenTodo(t)})),
   h('div',{class:'grow',style:{cursor:'pointer'},onclick:()=>todoDetail(t)},h('b',{},todoLabel(t)),h('div',{class:'small muted'},meta),!t.forMe&&t.status==='inbox'?h('div',{class:'small muted'},'Agent thinks this may not apply to you'):null),...acts)}
 const todoSort=(a,b)=>{if(a.pri!==b.pri)return a.pri-b.pri;const x=a.deadline||'9',y=b.deadline||'9';return x<y?-1:x>y?1:0};
-function viewTodo(m){todoSyncState();const by=s=>S.todos.filter(t=>t.status===s);const open=by('open');const planned=open.filter(t=>todoRem(t)).sort((a,b)=>todoRem(a).due<todoRem(b).due?-1:1);const unplanned=open.filter(t=>!todoRem(t)).sort(todoSort);
+function viewTodo(m){todoSyncState();const by=s=>S.todos.filter(t=>t.status===s);const open=by('open');const pk=t=>{const r=todoRem(t);return r?r.due:t.day?t.day+'T00':''};const planned=open.filter(t=>pk(t)).sort((a,b)=>pk(a)<pk(b)?-1:1);const unplanned=open.filter(t=>!pk(t)).sort(todoSort);
  const card=(title,list,empty)=>h('div',{class:'card'},h('h3',{style:{marginTop:0}},title+(list.length?` (${list.length})`:'')),list.length?h('div',{class:'list'},list.map(todoRow)):h('div',{class:'muted small'},empty));
  const KO={action:0,watch:1,info:2};const inbox=by('inbox').sort((a,b)=>(b.forMe-a.forMe)||(KO[a.kind||'action']-KO[b.kind||'action'])||todoSort(a,b));
  m.append(h('div',{class:'row'},h('h2',{class:'grow'},'To-do'),h('button',{onclick:()=>todoAddDialog()},'+ Add task'),h('button',{class:'pri',onclick:todoImportDialog},'Import bulletin')),
