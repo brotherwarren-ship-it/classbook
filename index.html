@@ -105,8 +105,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 <script>
 'use strict';
 /* ===== Classbook — Phase 1. Zero dependencies. Data lives only in this browser (IndexedDB). ===== */
-const APP_VERSION='3.2.0';
-const SCHEMA=3; // bump + add a MIGRATIONS entry whenever the stored data shape changes
+const APP_VERSION='3.4.1';
+const SCHEMA=4; // bump + add a MIGRATIONS entry whenever the stored data shape changes
 
 /* ---------- helpers ---------- */
 const $=(s,r=document)=>r.querySelector(s);
@@ -200,9 +200,9 @@ function freshState(){return{
  settings:{teacher:'AWA',tutor:'11AWa',bells:SCHOOL.bells,briefingDays:SCHOOL.briefingDays,terms:SCHOOL.terms,closures:SCHOOL.closures,codeMap:{},lock:{pinHash:null,salt:null,credId:null,idleMin:10},retentionDays:365,sdm:false,reqReminder:true,equipment:['Rulers','Glue sticks','Scissors','Loaned pens','Loaned pencils','Calculators','Goggles']},
  timetables:[{id:'tt-2027-01',from:'2027-01-05',grid:TT_JAN27}],
  layouts:{default:{rows:4,desks:4,seats:2,aisleAfter:2,teacher:{row:3,desk:1},demo:true}},
- classes:{},pupils:{},seating:{},lessons:{},comments:[],commentBank:BANK.slice(),sw:{},reminders:[],markbook:{},homework:[],req:{weeks:{}},reqHistory:[]}}
+ classes:{},pupils:{},seating:{},lessons:{},comments:[],commentBank:BANK.slice(),sw:{},reminders:[],markbook:{},homework:[],req:{weeks:{}},reqHistory:[],todos:[]}}
 const PRELOAD=null; // preview build only: initials-only class lists, never in the GitHub build
-const MIGRATIONS={2:s=>{s.homework=s.homework||[];for(const mb of Object.values(s.markbook||{}))for(const c of mb.cols)c.cat=c.cat||'Test'},3:s=>{s.req=s.req||{weeks:{}};s.reqHistory=s.reqHistory||[];if(s.settings)s.settings.closures=SCHOOL.closures}};
+const MIGRATIONS={2:s=>{s.homework=s.homework||[];for(const mb of Object.values(s.markbook||{}))for(const c of mb.cols)c.cat=c.cat||'Test'},3:s=>{s.req=s.req||{weeks:{}};s.reqHistory=s.reqHistory||[];if(s.settings)s.settings.closures=SCHOOL.closures},4:s=>{s.todos=s.todos||[]}};
 function migrate(s){s.meta=s.meta||{};let v=s.meta.schema||1;while(v<SCHEMA){v++;MIGRATIONS[v]&&MIGRATIONS[v](s)}s.meta.schema=SCHEMA;const f=freshState();for(const k in f)if(!(k in s))s[k]=f[k];for(const k in f.settings)if(!(k in s.settings))s.settings[k]=f.settings[k];return s}
 
 const DB={db:null,mem:false,
@@ -211,7 +211,7 @@ const DB={db:null,mem:false,
  putMany(o){if(this.mem)return Promise.resolve();return new Promise((res,rej)=>{const t=this.db.transaction('kv','readwrite');const st=t.objectStore('kv');for(const[k,v]of Object.entries(o))st.put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})},
  clear(){if(this.mem)return Promise.resolve();return new Promise(res=>{const t=this.db.transaction('kv','readwrite');t.objectStore('kv').clear();t.oncomplete=res})}};
 let S;const dirty=new Set();let saveT;
-function save(...keys){keys.forEach(k=>dirty.add(k));clearTimeout(saveT);saveT=setTimeout(flush,250);if(buddy&&keys.some(k=>k==='reminders'||k==='timetables'))buddySoon()}
+function save(...keys){keys.forEach(k=>dirty.add(k));clearTimeout(saveT);saveT=setTimeout(flush,250);if(buddy&&keys.some(k=>k==='reminders'||k==='timetables'))buddySoon();if(bangle&&!bangleBusy&&keys.includes('reminders'))bangleSoon()}
 async function flush(){if(!dirty.size)return;const o={};dirty.forEach(k=>o[k]=S[k]);dirty.clear();try{await DB.putMany(o)}catch(e){toast('Save failed: '+e.message,5000)}}
 function saveAll(){Object.keys(S).forEach(k=>dirty.add(k));return flush()}
 addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
@@ -263,11 +263,11 @@ const fmtScore=s=>s?(s.col.type==='score'?`${s.v}/${s.col.max}`:s.v):'—';
 let R={view:'week'};
 function go(st,replace){R=st;history[replace?'replaceState':'pushState'](st,'');render();scrollTo(0,0)}
 addEventListener('popstate',e=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());R=e.state||{view:'week'};render()});
-function render(){renderTop();const m=$('#main');m.innerHTML='';({week:viewWeek,lesson:viewLesson,markbook:viewMarkbook,reminders:viewReminders,settings:viewSettings,homework:viewHomework,desk:viewDesk,req:viewReq}[R.view]||viewWeek)(m)}
+function render(){renderTop();const m=$('#main');m.innerHTML='';({week:viewWeek,lesson:viewLesson,markbook:viewMarkbook,reminders:viewReminders,settings:viewSettings,homework:viewHomework,desk:viewDesk,req:viewReq,todo:viewTodo}[R.view]||viewWeek)(m)}
 function renderTop(){const n=openReminders(r=>new Date(r.due)<=new Date()).length;const t=$('#top');t.innerHTML='';
  const nb=(v,label,extra)=>h('button',{class:R.view===v?'on':'',onclick:()=>go({view:v})},label,extra);
  t.append(h('div',{class:'title'},R.view==='lesson'?h('button',{class:'ghost',onclick:()=>history.length>1?history.back():go({view:'week'})},'‹ Week'):'Classbook'),h('span',{class:'clock',id:'clock'},hm(new Date())),
-  h('nav',{class:'row'},nb('week','Week'),nb('markbook','Marks'),nb('homework','HW',S.homework.some(x=>!x.teams)?h('span',{class:'badge',style:{background:'var(--warn)',color:'#111'}},S.homework.filter(x=>!x.teams).length):null),nb('req','Req'),nb('reminders','Reminders',n?h('span',{class:'badge'},n):null),h('button',{class:S.settings.sdm?'on':'',onclick:toggleSDM,title:'School day mode','aria-label':'School day mode'},'☀'),buddy?h('span',{class:'small',style:{color:'var(--ok)'}},'● buddy'):null,nb('settings','⚙')))}
+  h('nav',{class:'row'},nb('week','Week'),nb('markbook','Marks'),nb('homework','HW',S.homework.some(x=>!x.teams)?h('span',{class:'badge',style:{background:'var(--warn)',color:'#111'}},S.homework.filter(x=>!x.teams).length):null),nb('req','Req'),nb('todo','To-do',(()=>{const k=(S.todos||[]).filter(t=>t.status==='inbox').length;return k?h('span',{class:'badge',style:{background:'var(--warn)',color:'#111'}},k):null})()),nb('reminders','Reminders',n?h('span',{class:'badge'},n):null),h('button',{class:S.settings.sdm?'on':'',onclick:toggleSDM,title:'School day mode','aria-label':'School day mode'},'☀'),buddy?h('span',{class:'small',style:{color:'var(--ok)'}},'● buddy'):null,bangle?h('span',{class:'small',style:{color:'var(--ok)'}},'● watch'):null,nb('settings','⚙')))}
 
 /* ---------- dialogs ---------- */
 function modal(title,body,{side=false,actions=[],onclose}={}){const d=h('dialog',{class:side?'side':''});const close=()=>{d.close()};
@@ -403,7 +403,7 @@ function viewReminders(m){const now=new Date();const open=openReminders();m.appe
  h('div',{class:'card'},h('h3',{style:{marginTop:0}},'Recently done'),remList(S.reminders.filter(r=>r.done).sort((a,b)=>(b.doneAt||'')<(a.doneAt||'')?-1:1).slice(0,15))))}
 /* due-reminder engine (runs while the app is open) */
 let swReg=null;
-function checkReminders(){const now=new Date();let fired=false;for(const r of S.reminders){if(!r.done&&!r.fired&&new Date(r.due)<=now){r.fired=true;fired=true;notify(r)}}if(fired){save('reminders');refreshAlerts();renderTop()}eolCheck(now);reqReminderCheck();if(buddy&&(!S.meta.buddySent||Date.now()-new Date(S.meta.buddySent)>30*60000))buddySend();const ck=$('#clock');if(ck)ck.textContent=hm(now)}
+function checkReminders(){const now=new Date();if(todoSyncState()&&R.view==='todo')render();let fired=false;for(const r of S.reminders){if(!r.done&&!r.fired&&new Date(r.due)<=now){r.fired=true;fired=true;notify(r)}}if(fired){save('reminders');refreshAlerts();renderTop()}eolCheck(now);reqReminderCheck();if(buddy&&(!S.meta.buddySent||Date.now()-new Date(S.meta.buddySent)>30*60000))buddySend();if(bangle&&(!S.meta.bangleSent||Date.now()-new Date(S.meta.bangleSent)>30*60000))bangleSync(false);const ck=$('#clock');if(ck)ck.textContent=hm(now)}
 function notify(r){beep();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch{}const p=r.pid&&P(r.pid);const body=(p?pname(p)+' — ':r.cls?r.cls+' — ':'')+r.rule;if(document.hidden&&'Notification'in window&&Notification.permission==='granted'){try{swReg?swReg.showNotification(r.text,{body,tag:r.id}):new Notification(r.text,{body,tag:r.id})}catch{}}}
 function refreshAlerts(){const a=$('#alerts');a.innerHTML='';const due=S.reminders.filter(r=>!r.done&&r.fired);due.slice(0,3).forEach(r=>{const p=r.pid&&P(r.pid);a.append(h('div',{class:'alert'},h('b',{},'🔔 '+r.text),h('div',{class:'small muted'},(p?pname(p)+' · ':r.cls?r.cls+' · ':'')+fmtDT(new Date(r.due))),h('div',{class:'row',style:{marginTop:'8px'}},p?h('button',{onclick:()=>pupilPanel(p.id,null,'rem')},'Open'):null,h('button',{onclick:()=>snoozeDialog(r,()=>{refreshAlerts();render()})},'Snooze'),h('button',{class:'pri',onclick:()=>{r.done=true;r.doneAt=new Date().toISOString();save('reminders');refreshAlerts();render()}},'Done'))))});if(due.length>3)a.append(h('button',{onclick:()=>go({view:'reminders'})},`+${due.length-3} more due`))}
 
@@ -614,9 +614,9 @@ function viewDesk(m){m.append(h('h2',{},'Laptop desk view'),h('p',{class:'small 
  m.append(h('div',{class:'card row'},h('b',{class:'grow'},`Sync file from ${fmtDT(new Date(DESK.saved))}`),h('a',{href:'https://teams.microsoft.com/',target:'_blank',rel:'noopener'},h('button',{class:'pri'},'Open Teams web')),h('button',{onclick:()=>{DESK=null;render()}},'Close file')),
   h('div',{class:'card'},h('h3',{style:{marginTop:0}},`Homework to post on Teams (${pend.length})`),pend.length?h('div',{class:'list'},pend.map(x=>h('div',{},h('div',{class:'row'},h('b',{class:'grow'},`${x.cls} · due ${fmtDT(new Date(x.due))}`),h('label',{class:'row',style:{margin:0,color:'var(--tx)'}},h('input',{type:'checkbox',style:{width:'auto',minHeight:0},checked:DESK.posted.has(x.id),onchange:e=>{e.target.checked?DESK.posted.add(x.id):DESK.posted.delete(x.id)}}),'Posted')),
     line('Title',x.title,x.title),line('Instructions',x.instr||'—',x.instr),line('Due',fmtDT(new Date(x.due)),new Date(x.due).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}))))):h('div',{class:'muted'},'Nothing waiting.')),
-  deskReqCard(),
-  h('div',{class:'card'},h('h3',{style:{marginTop:0}},'Send back to the tablet'),h('p',{class:'small muted'},'Saves a small file listing the homework you posted and requisitions you sent (no pupil data). Copy it to the tablet by USB with the latest Arbor export, then use ⚙ → Bring in a file from the laptop.'),h('button',{class:'pri',onclick:()=>{download(`classbook-return-${ymd(new Date())}.json`,JSON.stringify({app:'classbook-return',at:new Date().toISOString(),posted:[...DESK.posted],sent:DESK.sent}));toast('Return file saved to Downloads')}},'Save return file')))}
-async function bringIn(file){if(/\.json$/i.test(file.name)){const o=JSON.parse(await file.text());if(o.app==='classbook-return'){let n=0;for(const id of o.posted||[]){const x=S.homework.find(y=>y.id===id);if(x&&!x.teams){x.teams=true;n++}}const sw=Object.entries(o.sent||{});for(const[mon,v]of sw)markSent(mon,v.kits,v.at);save('homework');modal('From the laptop',h('p',{},`${n} homework marked as posted on Teams. ${sw.length} requisition week${sw.length===1?'':'s'} marked as sent.`),{onclose:render});return}if(o.app==='classbook-reqhistory'){importReqHistory(o);return}if(o.app==='classbook'){restoreDialog();return}throw Error('This is not a Classbook file')}const r=await importFile(file);modal('Import done',importSummary(r),{onclose:render})}
+  deskReqCard(),deskTodoCard(),
+  h('div',{class:'card'},h('h3',{style:{marginTop:0}},'Send back to the tablet'),h('p',{class:'small muted'},'Saves a small file listing the homework you posted and requisitions you sent (no pupil data). Copy it to the tablet by USB with the latest Arbor export, then use ⚙ → Bring in a file from the laptop.'),h('button',{class:'pri',onclick:()=>{download(`classbook-return-${ymd(new Date())}.json`,JSON.stringify({app:'classbook-return',at:new Date().toISOString(),posted:[...DESK.posted],sent:DESK.sent,todos:DESK.todos||[]}));toast('Return file saved to Downloads')}},'Save return file')))}
+async function bringIn(file){if(/\.(json|txt)$/i.test(file.name)){const txt=await file.text();if(/^\s*(```|\[)/.test(txt)){await importTodoText(txt);return}const o=JSON.parse(txt);if(o.app==='classbook-return'){let n=0;for(const id of o.posted||[]){const x=S.homework.find(y=>y.id===id);if(x&&!x.teams){x.teams=true;n++}}const sw=Object.entries(o.sent||{});for(const[mon,v]of sw)markSent(mon,v.kits,v.at);save('homework');const tr=importTodos(o.todos||[]);modal('From the laptop',h('p',{},`${n} homework marked as posted on Teams. ${sw.length} requisition week${sw.length===1?'':'s'} marked as sent.${(o.todos||[]).length?` ${tr.added} new bulletin task${tr.added===1?'':'s'} in your To-do inbox${tr.skipped?` (${tr.skipped} already seen)`:''}.`:''}`),{onclose:render});return}if(o.app==='classbook-reqhistory'){importReqHistory(o);return}if(o.app==='classbook'){restoreDialog();return}throw Error('This is not a Classbook file')}const r=await importFile(file);modal('Import done',importSummary(r),{onclose:render})}
 
 /* ---------- desk buddy (ESP32 over Bluetooth LE). Protocol in README ---------- */
 const BUDDY_SVC='7a1c0001-5c1a-4b9e-9a3e-c1a55b00c001',BUDDY_RX='7a1c0002-5c1a-4b9e-9a3e-c1a55b00c001',BUDDY_TX='7a1c0003-5c1a-4b9e-9a3e-c1a55b00c001';
@@ -638,6 +638,7 @@ function phase2Settings(sec){return[
  sec('Phone & Galaxy Watch',h('p',{class:'small muted'},'Sends reminders to your phone as a calendar file using Quick Share (Bluetooth, no internet). On the phone, open it with Samsung Calendar and save to "My calendar (phone)" — not a Google or Samsung account — so nothing goes to the cloud. Your watch then buzzes. Entries show class, pupils\' initials and the reminder text, so avoid typing full names into reminders.'),h('button',{class:'pri',onclick:shareToday},'⌚ Send today\'s reminders')),
  sec('Laptop',h('p',{class:'small muted'},'Each day: Save backup (it doubles as the sync file) and copy it to the laptop by USB. On the laptop, open Classbook and choose Laptop desk view to copy homework into Teams web, then bring the return file and the latest Arbor export back to the tablet.'),h('button',{onclick:()=>go({view:'desk'})},'Open laptop desk view')),
  sec('Desk buddy',h('p',{class:'small muted'},buddy?`Connected to ${buddy.dev.name}. Last sent ${S.meta.buddySent?fmtDT(new Date(S.meta.buddySent)):'—'}.`:'Not connected. Switch the desk buddy on, then connect.'),h('div',{class:'row'},h('button',{class:'pri',onclick:buddyConnect},buddy?'Reconnect':'Connect desk buddy'),buddy?h('button',{onclick:()=>{buddySend();toast('Sent')}},'Send today now'):null)),
+ bangleCard(sec),
  sec('Requisitions',h('label',{class:'row',style:{color:'var(--tx)'}},h('input',{type:'checkbox',style:{width:'auto',minHeight:0},checked:S.settings.reqReminder,onchange:e=>{S.settings.reqReminder=e.target.checked;save('settings')}}),'Remind me on Thursday at 15:45 to finish next week’s requisition'),h('label',{},'Initials printed on the sheet'),h('input',{value:S.settings.teacher,style:{width:'120px'},onchange:e=>{S.settings.teacher=e.target.value.trim().toUpperCase()||'AWA';save('settings')}}),h('p',{class:'small muted'},`Past kit lists available to reuse: ${S.reqHistory.length}. Bring in the history file with “Bring in a file from the laptop”.`)),
  sec('Equipment to collect in',h('textarea',{style:{minHeight:'120px'},onchange:e=>{S.settings.equipment=e.target.value.split('\n').map(s=>s.trim()).filter(Boolean);save('settings')}},S.settings.equipment.join('\n')),h('p',{class:'small muted'},'One item per line. These appear on the end-of-lesson sheet.'))]}
 
@@ -719,8 +720,127 @@ function importReqHistory(o){const today=ymd(new Date());const items=o.items||[]
  for(const x of items.filter(x=>x.d>=today)){const c=lessonCtx(x.d,x.p);if(!c||!c.cls||(x.c&&x.c!==c.cls))continue;const L=lessonRec(c.key,c.cls);if(!(L.note||'').includes(x.k)){L.note=(L.note?L.note+'\n':'')+x.k;notes++}}
  save('reqHistory','lessons');modal('Requisition history imported',h('p',{},`${S.reqHistory.length} past kit lists are ready to reuse. ${notes} note${notes===1?'':'s'} added to upcoming lessons.`),{onclose:render})}
 
+/* ===================== Bangle.js 2 watch (Web Bluetooth, Nordic UART) ===================== */
+// Classbook installs a small watch app, sends today's reminders as watch alarms (they fire even when the
+// tablet is out of range), sets the watch clock, and reads back the Done / Snooze taps made on the watch.
+const WATCH_APP="// Classbook for Bangle.js 2: shows reminders sent from the Classbook tablet app.\n// Done / Snooze choices are stored and sent back to the tablet at the next sync.\n// Holds only today's timetable and reminder labels (class codes and initials).\nvar Stor=require(\"Storage\");\nvar D=Stor.readJSON(\"classbook.json\",1)||{day:[],rem:[]};\nfunction acks(){return Stor.readJSON(\"classbook.ack.json\",1)||[];}\nfunction addAck(a){var l=acks();l.push(a);Stor.writeJSON(\"classbook.ack.json\",l);}\nfunction now(){return Math.floor(Date.now()/1000);}\nfunction two(n){return (\"0\"+n).substr(-2);}\nfunction hm(s){var d=new Date(s*1000);return two(d.getHours())+\":\"+two(d.getMinutes());}\nfunction isDone(id){return acks().some(function(a){return a.i==id&&a.a==\"done\";});}\nfunction eff(r){var t=r.t;acks().forEach(function(a){if(a.i==r.i&&a.a==\"snz\")t=a.t;});return t;}\nfunction schedLib(){try{return require(\"sched\");}catch(e){return undefined;}}\nfunction setAlarmAt(r,t){var s=schedLib();if(!s)return;var d=new Date(t*1000);\n  s.setAlarm(\"cb_\"+r.i,{appid:\"classbook\",on:true,t:((d.getHours()*60+d.getMinutes())*60+d.getSeconds())*1000,\n    date:d.getFullYear()+\"-\"+two(d.getMonth()+1)+\"-\"+two(d.getDate()),msg:r.l,js:\"load('classbook.app.js')\",rp:false,last:0,hidden:true,vibrate:\"-.-\"});\n  s.reload();}\nfunction alarmOff(r){var s=schedLib();if(!s)return;s.setAlarm(\"cb_\"+r.i,undefined);s.reload();}\nfunction dueList(){var n=now();return (D.rem||[]).filter(function(r){return !isDone(r.i)&&eff(r)<=n;});}\nfunction mins(s){return parseInt(s.substr(0,2),10)*60+parseInt(s.substr(3,2),10);}\n\nfunction showDue(){\n  var l=dueList();if(!l.length)return showHome();\n  var r=l[0];Bangle.buzz(500);\n  var opts=[[\"+10 min\",now()+600]];\n  (r.s||[]).forEach(function(o){if(o[1]>now()&&opts.length<2)opts.push(o);});\n  var btns={\"Done\":-1};opts.forEach(function(o,k){btns[o[0].substr(0,9)]=k;});\n  E.showPrompt(r.l,{title:\"Due \"+hm(eff(r)),buttons:btns}).then(function(v){\n    if(v<0){addAck({a:\"done\",i:r.i,at:now()});alarmOff(r);}\n    else{var t=opts[v][1];addAck({a:\"snz\",i:r.i,t:t});setAlarmAt(r,t);}\n    showDue();\n  });\n}\n\nfunction showHome(){\n  var d=new Date(),m=d.getHours()*60+d.getMinutes(),cur,nx;\n  (D.day||[]).forEach(function(x){if(m>=mins(x[0])&&m<mins(x[1]))cur=x;else if(!nx&&mins(x[0])>m)nx=x;});\n  var menu={\"\":{title:\"Classbook\",back:function(){load();}}};\n  menu[\"Now \"+(cur?cur[2]+\" til \"+cur[1]:\"-\")]=function(){};\n  menu[\"Next \"+(nx?nx[2]+\" \"+nx[0]:\"-\")]=function(){};\n  var n=now(),k=0;\n  (D.rem||[]).filter(function(r){return !isDone(r.i)&&eff(r)>n;}).sort(function(a,b){return eff(a)-eff(b);}).forEach(function(r){\n    k++;menu[k+\". \"+hm(eff(r))+\" \"+r.l.substr(0,16)]=function(){E.showAlert(r.l,hm(eff(r))).then(showHome);};\n  });\n  if(!k)menu[\"No more reminders\"]=function(){};\n  E.showMenu(menu);\n}\n\n// switch off alarms that have already gone off, so the scheduler does not repeat them\n(function(){var s=schedLib();if(!s)return;var n=now(),ch=0;(D.rem||[]).forEach(function(r){var a=s.getAlarm?s.getAlarm(\"cb_\"+r.i):undefined;if(a&&a.on&&eff(r)<=n){a.on=false;s.setAlarm(a.id,a);ch=1;}});if(ch)s.reload();})();\nBangle.loadWidgets();Bangle.drawWidgets();\nshowDue();\n",WATCH_VER='1.0';
+const NUS='6e400001-b5a3-f393-e0a9-e50e24dcca9e',NUS_TX='6e400002-b5a3-f393-e0a9-e50e24dcca9e',NUS_RX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+let bangle=null,bangleBuf='',bangleWait=null,bangleT,bangleBusy=false;
+const latin=s=>String(s).replace(/ \u00b7 /g,' - ').replace(/[\u2013\u2014\u2212]/g,'-').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\u2026/g,'...').replace(/[^\x00-\xff]/g,'?');
+const wjson=o=>latin(JSON.stringify(o)).replace(/[\x7f-\xff]/g,c=>'\\u00'+c.charCodeAt(0).toString(16));
+function bangleIcon(){const P=['............','.##.##.##.##','.##.##.##.##','............','.##.##.##.##','.##.##.##.##','............','.##.##.##.##','.##.##.##.##','............','.##.......##','............'];const W=48,bytes=new Uint8Array(3+W*W/8);bytes[0]=W;bytes[1]=W;bytes[2]=1;
+ for(let y=0;y<W;y++)for(let x=0;x<W;x++)if(P[y>>2][x>>2]==='#'){const i=y*W+x;bytes[3+(i>>3)]|=0x80>>(i&7)}return b64(bytes)}
+async function bangleConnect(){if(!navigator.bluetooth){toast('Bluetooth is not available in this browser',4000);return}
+ try{const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'Bangle.js'}],optionalServices:[NUS]});const g=await dev.gatt.connect();const sv=await g.getPrimaryService(NUS);
+  const tx=await sv.getCharacteristic(NUS_TX),rx=await sv.getCharacteristic(NUS_RX);await rx.startNotifications();
+  rx.addEventListener('characteristicvaluechanged',e=>{bangleBuf+=new TextDecoder('latin1').decode(e.target.value);bangleLines()});
+  dev.addEventListener('gattserverdisconnected',()=>{bangle=null;renderTop()});bangle={dev,tx};toast('Watch connected');await bangleSync(true);render()}
+ catch(e){if(e.name!=='NotFoundError')toast('Watch: '+e.message,5000)}}
+function bangleLines(){let i;while((i=bangleBuf.indexOf('\n'))>=0){const line=bangleBuf.slice(0,i).replace(/\r$/,'');bangleBuf=bangleBuf.slice(i+1);const k=line.indexOf('CB:');if(k>=0&&bangleWait){const w=bangleWait;bangleWait=null;try{w.res(JSON.parse(line.slice(k+3)))}catch(e){w.rej(e)}}}if(bangleBuf.length>20000)bangleBuf=''}
+async function bangleWrite(text){const d=new TextEncoder().encode(latin(text));for(let o=0;o<d.length;o+=20)await bangle.tx.writeValue(d.slice(o,o+20))}
+function bangleEval(expr,ms=10000){return new Promise((res,rej)=>{const w={res,rej};bangleWait=w;bangleWrite(`\x10Bluetooth.println("CB:"+JSON.stringify(${expr}))\n`).catch(e=>{bangleWait=null;rej(e)});setTimeout(()=>{if(bangleWait===w){bangleWait=null;rej(Error('the watch did not answer'))}},ms)})}
+function bangleAlarms(rems){return rems.map(r=>{const d=new Date(r.due);return{id:'cb_'+r.id,appid:'classbook',on:true,t:((d.getHours()*60+d.getMinutes())*60+d.getSeconds())*1000,date:ymd(d),msg:remLabel(r).slice(0,64),js:"load('classbook.app.js')",rp:false,last:0,hidden:true,vibrate:'-.-'}})}
+async function bangleSync(install){if(!bangle||bangleBusy)return;bangleBusy=true;
+ try{// 1. read Done / Snooze taps made on the watch
+  const acks=await bangleEval('require("Storage").readJSON("classbook.ack.json",1)||[]');let changed=0;
+  for(const a of acks){const r=S.reminders.find(x=>x.id===a.i);if(!r||r.done)continue;if(a.a==='done'){r.done=true;r.doneAt=new Date((a.at||Date.now()/1000)*1000).toISOString();changed++}else if(a.a==='snz'&&a.t){r.due=new Date(a.t*1000).toISOString();r.fired=false;r.snoozes++;r.rule='Snoozed on watch';changed++}}
+  if(changed){save('reminders');refreshAlerts()}
+  // 2. make sure the scheduler and the watch app are there
+  const st=await bangleEval('[require("Storage").read("sched.js")!==undefined,(require("Storage").readJSON("classbook.info",1)||{}).version]');
+  if(!st[0]){modal('Watch needs the Scheduler',h('p',{},'Install the "Scheduler" app on the watch first (banglejs.com/apps, on home wifi), then tap Sync watch again. Classbook uses it so reminders go off even when the tablet is out of range.'));return}
+  if(install||st[1]!==WATCH_VER){toast('Installing Classbook on the watch…',4000);
+   await bangleWrite(`\x10require("Storage").write("classbook.app.js",${wjson(WATCH_APP)});\n`);
+   await bangleWrite(`\x10require("Storage").write("classbook.img",atob("${bangleIcon()}"));\n`);
+   await bangleWrite(`\x10require("Storage").writeJSON("classbook.info",${wjson({id:'classbook',name:'Classbook',src:'classbook.app.js',icon:'classbook.img',type:'app',version:WATCH_VER,files:'classbook.info,classbook.app.js,classbook.img,classbook.json,classbook.ack.json'})});\n`)}
+  // 3. today's (and tomorrow's) reminders, timetable and clock
+  const now=new Date();const until=new Date(+addDays(midnight(now),2));
+  const rems=openReminders(r=>new Date(r.due)<until).sort((a,b)=>a.due<b.due?-1:1).slice(0,20);
+  const data={v:1,day:daySlots(midnight(now)).map(s=>[hm(s.start),hm(s.end),s.type==='period'?(s.cls||'NC'):s.label.replace('PM registration','Reg').slice(0,10)]),
+   rem:rems.map(r=>({i:r.id,t:Math.floor(new Date(r.due)/1000),l:remLabel(r).slice(0,64),s:timingOptions({cls:r.cls}).filter(o=>o.key!=='eol').slice(0,2).map(o=>[o.label.replace(/^Next /,'').slice(0,12),Math.floor(o.when/1000)])}))};
+  const tz=-now.getTimezoneOffset()/60;
+  await bangleWrite(`\x10setTime(${Math.floor(Date.now()/1000)});E.setTimeZone(${tz});(function(){var st=require("Storage").readJSON("setting.json",1)||{};st.timezone=${tz};require("Storage").writeJSON("setting.json",st);})();\n`);
+  await bangleWrite(`\x10require("Storage").writeJSON("classbook.json",${wjson(data)});require("Storage").writeJSON("classbook.ack.json",[]);\n`);
+  await bangleWrite(`\x10(function(A){var s=require("sched");s.getAlarms().filter(function(a){return a.appid=="classbook";}).forEach(function(a){s.setAlarm(a.id,undefined);});A.forEach(function(a){s.setAlarm(a.id,a);});s.reload();})(${wjson(bangleAlarms(rems))});\n`);
+  const n=await bangleEval('require("sched").getAlarms().filter(function(a){return a.appid=="classbook";}).length');
+  S.meta.bangleSent=new Date().toISOString();save('meta');if(changed||install)render();toast(`Watch synced · ${n} reminder${n===1?'':'s'}${changed?` · ${changed} update${changed===1?'':'s'} from the watch`:''}`)}
+ catch(e){toast('Watch sync failed: '+e.message,5000)}finally{bangleBusy=false}}
+function bangleSoon(){clearTimeout(bangleT);bangleT=setTimeout(()=>bangleSync(false),2500)}
+function bangleCard(sec){return sec('Bangle.js watch',h('p',{class:'small muted'},bangle?`Connected to ${bangle.dev.name}. Last synced ${S.meta.bangleSent?fmtDT(new Date(S.meta.bangleSent)):'—'}.`:'Not connected. Reminders already on the watch still go off without the tablet; Done/Snooze taps come back at the next sync.'),
+ h('div',{class:'row'},h('button',{class:'pri',onclick:bangleConnect},bangle?'Reconnect':'Connect watch'),bangle?h('button',{onclick:()=>bangleSync(false)},'Sync watch'):null,bangle?h('button',{class:'ghost',onclick:()=>bangleSync(true)},'Reinstall watch app'):null),
+ h('p',{class:'small muted'},'The watch shows class codes, pupils’ initials and reminder text — no full names.'))}
+
+/* ===================== TO-DO (bulletin tasks from the Copilot agent) ===================== */
+// Tasks are kept apart from reminders. Giving a task a slot creates a linked reminder (todo:<id>), so it
+// fires, snoozes and reaches the buddy/watch like any reminder. Done/Clear on either side keeps both in step.
+const PRI={high:0,medium:1,low:2};
+function fnv(s){let h=0x811c9dc5;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,0x01000193)>>>0}return h.toString(36)}
+const normT=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function parseDeadline(o){const t=String(o.due_iso||o.due_date||'');let m=t.match(/(\d{4})-(\d{2})-(\d{2})/);if(m)return`${m[1]}-${m[2]}-${m[3]}`;m=t.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);if(m)return`${m[3]}-${pad(+m[2])}-${pad(+m[1])}`;return null}
+function matchPupil(name){if(!name)return null;const n=normT(name);if(!n)return null;const ps=Object.values(S.pupils).filter(p=>!p.archived);
+ return(ps.find(p=>normT(p.first+' '+p.last)===n)||ps.find(p=>n.includes(normT(p.first))&&n.includes(normT(p.last)))||{}).id||null}
+function parseBulletin(text){text=String(text).replace(/```(json)?/gi,'');const a=text.indexOf('['),b=text.lastIndexOf(']');let arr;
+ try{arr=JSON.parse(a>=0&&b>a?text.slice(a,b+1):text)}catch(e){throw Error('That doesn’t look like the agent’s JSON list')}
+ if(!Array.isArray(arr))arr=arr.tasks||arr.items||[arr];return arr.filter(o=>o&&o.task)}
+function importTodos(items){let added=0,skipped=0;const at=new Date().toISOString();
+ for(const o of items){const id='t'+(o.id?fnv(String(o.id)):fnv(normT(o.source_subject)+'|'+normT(o.task)));if(S.todos.some(t=>t.id===id)){skipped++;continue}
+  S.todos.push({id,task:String(o.task).trim(),student:o.student||null,pid:matchPupil(o.student),by:o.requested_by||null,deadline:parseDeadline(o),deadlineText:o.due_date||null,
+   pri:PRI[String(o.priority).toLowerCase()]??1,src:[o.source_type,o.source_subject].filter(Boolean).join(' · '),evidence:o.evidence||'',forMe:o.relevant_to_me!==false,kind:['action','watch','info'].includes(String(o.kind).toLowerCase())?String(o.kind).toLowerCase():'action',status:'inbox',created:at});added++}
+ save('todos');renderTop();return{added,skipped}}
+async function importTodoText(text){const r=importTodos(parseBulletin(text));toast(`${r.added} new item${r.added===1?'':'s'} in your To-do inbox${r.skipped?` · ${r.skipped} already seen`:''}`,4000);if(R.view!=='todo')go({view:'todo'});else render()}
+function todoImportDialog(){const ta=h('textarea',{placeholder:'…or paste the agent’s JSON here',style:{minHeight:'140px'}});const f=h('input',{type:'file',accept:'.json,.txt,application/json,text/plain'});
+ const d=modal('Import bulletin tasks',h('div',{},h('p',{class:'small muted'},'Choose the JSON file you sent from the laptop, or paste the agent’s output. Tasks you have seen before are skipped.'),
+  syncSupported()?h('button',{onclick:async()=>{const fh=await pickFromSync();if(fh){try{await importTodoText(await(await fh.getFile()).text());d.close()}catch(e){toast(e.message,5000)}}}},'Choose file…'):f,h('div',{style:{height:'8px'}}),ta),
+  {actions:[{label:'Import',cls:'pri',fn:async()=>{try{const t=ta.value.trim()||(f.files[0]?await f.files[0].text():'');if(!t){toast('Choose a file or paste the JSON');return false}await importTodoText(t)}catch(e){toast(e.message,5000);return false}}}]})}
+const todoRem=t=>t.remId&&S.reminders.find(r=>r.id===t.remId);
+function todoSyncState(){let ch=false;for(const t of S.todos){const r=todoRem(t);if(t.status==='open'&&r&&r.done){t.status='done';t.doneAt=r.doneAt||new Date().toISOString();ch=true}}if(ch)save('todos');return ch}
+function reopenTodo(t){const r=todoRem(t);if(r&&r.done){S.reminders=S.reminders.filter(x=>x!==r);delete t.remId}t.status='open';delete t.doneAt;save('todos','reminders');render()}
+function todoLabel(t){return t.task.length>90?t.task.slice(0,88)+'…':t.task}
+function scheduleTodo(t,when,rule){let r=todoRem(t);if(!r){r={id:uid(),text:todoLabel(t),pid:t.pid||null,cls:null,todo:t.id,created:new Date().toISOString(),done:false,fired:false,snoozes:0};S.reminders.push(r);t.remId=r.id}
+ r.due=when.toISOString();r.rule=rule;r.fired=false;r.done=false;t.status='open';save('todos','reminders');refreshAlerts();renderTop();toast(`Planned · ${rule} · ${fmtDT(when)}`)}
+function finishTodo(t,status){t.status=status;t.doneAt=new Date().toISOString();const r=todoRem(t);if(r){if(status==='done'){r.done=true;r.doneAt=t.doneAt}else S.reminders=S.reminders.filter(x=>x!==r)}save('todos','reminders');refreshAlerts();render()}
+function keepTodo(t){const o=timingOptions({}).find(x=>x.key==='free');if(o)scheduleTodo(t,o.when,o.label);else{t.status='open';save('todos');toast('Kept · no free period found, so it is unplanned')}render()}
+// Assign: the usual timing choices, or tap a day and a lesson
+function assignDialog(t,after){const re=after||render;const opts=timingOptions({}).filter(o=>o.key!=='eol');const days=[];let d=midnight(new Date());for(let i=0;days.length<10&&i<40;i++,d=addDays(d,1))if(isPupilDay(d))days.push(d);
+ const slotBox=h('div',{class:'list'});let dlg;
+ const showDay=day=>{slotBox.innerHTML='';const now=new Date();const sl=daySlots(day).filter(s=>s.end>now);const eod=at(day,'15:50');
+  [...sl.map(s=>({when:s.start,label:s.type==='period'?`${s.label} · ${s.cls||'free'}`:s.label})),{when:eod,label:'After school'}].filter(o=>o.when>now).forEach(o=>slotBox.append(h('button',{style:{textAlign:'left'},onclick:()=>{scheduleTodo(t,o.when,`${fmtDay(day)} · ${o.label}`);dlg.close();re()}},h('b',{},hm(o.when)),' ',o.label)))};
+ const body=h('div',{},h('p',{class:'small muted'},todoLabel(t)),h('div',{class:'list'},opts.map(o=>h('button',{style:{textAlign:'left'},onclick:()=>{scheduleTodo(t,o.when,o.label);dlg.close();re()}},h('b',{},o.label),h('div',{class:'small muted'},o.detail)))),
+  h('h3',{},'Or pick a day and lesson'),h('div',{class:'row',style:{flexWrap:'wrap'}},days.map(x=>h('button',{class:'chip',onclick:e=>{e.currentTarget.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));e.currentTarget.classList.add('on');showDay(x)}},fmtDay(x)+(t.deadline===ymd(x)?' ⚑':'')))),slotBox);
+ dlg=modal('When will you do it?',body)}
+function todoDetail(t){const p=t.pid&&P(t.pid);modal('Task',h('div',{},h('p',{},h('b',{},t.task)),
+ t.evidence?h('p',{class:'small'},'“'+t.evidence+'”'):null,h('div',{class:'small muted'},[t.src,t.by?'from '+t.by:'',t.deadlineText?'deadline: '+t.deadlineText:''].filter(Boolean).join(' · ')),
+ p?h('button',{style:{marginTop:'8px'},onclick:()=>pupilPanel(p.id,null)},'Open '+pname(p)):t.student?h('div',{class:'small muted'},'Pupil: '+t.student+' (not one of yours)'):null))}
+function todoRow(t){const r=todoRem(t);const p=t.pid&&P(t.pid);const late=t.deadline&&t.deadline<ymd(new Date())&&t.status!=='done';
+ const meta=[t.status==='inbox'&&t.kind==='info'?'ℹ FYI':t.status==='inbox'&&t.kind==='watch'?'👁 watch for':null,t.read?'read':null,t.pri===0?'❗ high':null,t.deadline?`${late?'⚠ ':''}by ${fmtDay(parseYmd(t.deadline))}`:t.deadlineText?(/^(by|before|after|week|w\/b|asap)/i.test(t.deadlineText)?t.deadlineText:'by '+t.deadlineText):null,r&&t.status==='open'?'⏰ '+fmtDT(new Date(r.due)):null,p?short(p):null,t.src].filter(Boolean).join(' · ');
+ const B=(l,f,c)=>h('button',{class:c||'',onclick:e=>{e.stopPropagation();f()}},l);
+ const kind=t.kind||'action';const acts=t.status==='inbox'&&kind==='info'?[B('Make task',()=>{t.kind='action';save('todos');render()}),B('Got it',()=>{t.read=true;finishTodo(t,'cleared')},'pri')]
+  :t.status==='inbox'&&kind==='watch'?[B('Clear',()=>finishTodo(t,'cleared'),'ghost'),B('Plan…',()=>assignDialog(t)),B('Keep',()=>{t.status='watch';save('todos');render()},'pri')]
+  :t.status==='watch'?[B('Archive',()=>finishTodo(t,'cleared'),'ghost'),B('Make task',()=>assignDialog(t))]
+  :t.status==='inbox'?[B('Clear',()=>finishTodo(t,'cleared'),'ghost'),B('Plan…',()=>assignDialog(t)),B('Keep',()=>keepTodo(t),'pri')]
+  :t.status==='open'?[B('Clear',()=>finishTodo(t,'cleared'),'ghost'),r?B('Snooze',()=>snoozeDialog(r,()=>{t.status='open';render()})):null,B(r?'Move…':'Plan…',()=>assignDialog(t)),B('Done',()=>finishTodo(t,'done'),'pri')]
+  :[B('Undo',()=>reopenTodo(t),'ghost')];
+ return h('div',{class:'row',style:{opacity:t.forMe||t.status!=='inbox'?1:.6}},h('label',{class:'row',style:{margin:0}},t.status==='inbox'||t.status==='watch'?null:h('input',{type:'checkbox',style:{width:'26px',height:'26px',minHeight:0},checked:t.status==='done',onchange:e=>e.target.checked?finishTodo(t,'done'):reopenTodo(t)})),
+  h('div',{class:'grow',style:{cursor:'pointer'},onclick:()=>todoDetail(t)},h('b',{},todoLabel(t)),h('div',{class:'small muted'},meta),!t.forMe&&t.status==='inbox'?h('div',{class:'small muted'},'Agent thinks this may not apply to you'):null),...acts)}
+const todoSort=(a,b)=>{if(a.pri!==b.pri)return a.pri-b.pri;const x=a.deadline||'9',y=b.deadline||'9';return x<y?-1:x>y?1:0};
+function viewTodo(m){todoSyncState();const by=s=>S.todos.filter(t=>t.status===s);const open=by('open');const planned=open.filter(t=>todoRem(t)).sort((a,b)=>todoRem(a).due<todoRem(b).due?-1:1);const unplanned=open.filter(t=>!todoRem(t)).sort(todoSort);
+ const card=(title,list,empty)=>h('div',{class:'card'},h('h3',{style:{marginTop:0}},title+(list.length?` (${list.length})`:'')),list.length?h('div',{class:'list'},list.map(todoRow)):h('div',{class:'muted small'},empty));
+ const KO={action:0,watch:1,info:2};const inbox=by('inbox').sort((a,b)=>(b.forMe-a.forMe)||(KO[a.kind||'action']-KO[b.kind||'action'])||todoSort(a,b));
+ m.append(h('div',{class:'row'},h('h2',{class:'grow'},'To-do'),h('button',{onclick:()=>todoAddDialog()},'+ Add task'),h('button',{class:'pri',onclick:todoImportDialog},'Import bulletin')),
+  inbox.length?card('Inbox — tasks, things to watch for, FYIs',inbox,''):'',
+  card('Planned',planned,'Nothing planned. Keep or Plan… a task to put it on your timetable.'),
+  card('Not planned yet',unplanned,'All tasks have a time.'),
+  by('watch').length?card('Watch for — no deadline, act if it comes up',by('watch').sort(todoSort),''):'',
+  card('Recently done or cleared',S.todos.filter(t=>t.status==='done'||t.status==='cleared').sort((a,b)=>(b.doneAt||'')<(a.doneAt||'')?-1:1).slice(0,10),'Nothing yet.'))}
+function todoAddDialog(){const ta=h('textarea',{placeholder:'What needs doing?'});const dl=h('input',{type:'date'});modal('New task',h('div',{},ta,h('div',{class:'row',style:{marginTop:'8px'}},h('span',{class:'muted'},'Deadline (optional)'),dl)),
+ {actions:[{label:'Add',cls:'pri',fn:()=>{const v=ta.value.trim();if(!v)return false;S.todos.push({id:'t'+uid(),task:v,pid:null,by:null,deadline:dl.value||null,deadlineText:null,pri:1,src:'added by hand',evidence:'',forMe:true,status:'open',created:new Date().toISOString()});save('todos');render()}}]})}
+function purgeTodos(){const cut=addDays(new Date(),-S.settings.retentionDays).toISOString();const n=S.todos.length;S.todos=S.todos.filter(t=>!(t.doneAt&&t.doneAt<cut));if(S.todos.length!==n)save('todos')}
+// Laptop desk view: paste the agent's output; it travels to the tablet in the return file
+function deskTodoCard(){DESK.todos=DESK.todos||[];const ta=h('textarea',{placeholder:'Paste the agent’s JSON here',style:{minHeight:'90px'}});
+ return h('div',{class:'card'},h('h3',{style:{marginTop:0}},`Bulletin tasks for the tablet (${DESK.todos.length})`),h('p',{class:'small muted'},'Paste the Copilot agent’s output. The tasks go into the return file and land in the tablet’s To-do inbox.'),ta,
+  h('div',{class:'row',style:{marginTop:'8px'}},h('button',{class:'pri',onclick:()=>{try{const items=parseBulletin(ta.value);DESK.todos.push(...items);toast(`${items.length} task${items.length===1?'':'s'} added to the return file`);render()}catch(e){toast(e.message,5000)}}},'Add to return file'),DESK.todos.length?h('button',{class:'ghost',onclick:()=>{DESK.todos=[];render()}},'Remove all'):null))}
+
 /* ---------- retention (GDPR) ---------- */
-function purgeLeavers(){const cut=ymd(addDays(new Date(),-S.settings.retentionDays));let n=0;for(const p of Object.values(S.pupils)){if(p.archived&&p.leftOn&&p.leftOn<cut){const id=p.id;delete S.pupils[id];S.comments=S.comments.filter(c=>c.pid!==id);delete S.sw[id];S.reminders=S.reminders.filter(r=>r.pid!==id);for(const l of Object.values(S.lessons))delete l.eff[id];for(const mb of Object.values(S.markbook))for(const c of Object.values(mb.cells))delete c[id];for(const s of Object.values(S.seating))for(const[k,v]of Object.entries(s.seats))if(v===id)delete s.seats[k];n++}}if(n)saveAll();return n}
+function purgeLeavers(){const cut=ymd(addDays(new Date(),-S.settings.retentionDays));let n=0;for(const p of Object.values(S.pupils)){if(p.archived&&p.leftOn&&p.leftOn<cut){const id=p.id;delete S.pupils[id];S.comments=S.comments.filter(c=>c.pid!==id);delete S.sw[id];S.reminders=S.reminders.filter(r=>r.pid!==id);for(const l of Object.values(S.lessons))delete l.eff[id];for(const mb of Object.values(S.markbook))for(const c of Object.values(mb.cells))delete c[id];for(const s of Object.values(S.seating))for(const[k,v]of Object.entries(s.seats))if(v===id)delete s.seats[k];n++}}if(n)saveAll();purgeTodos();return n}
 
 /* ---------- boot ---------- */
 async function boot(){await DB.open();const all=await DB.getAll();SYNCDIR=all.syncDir||null;delete all.syncDir;S=Object.keys(all).length?migrate(all):freshState();ensureClasses();if(PRELOAD&&S.meta.preload!==PRELOAD.v){importRows(PRELOAD.rows);S.meta.preload=PRELOAD.v}purgeLeavers();await saveAll();
