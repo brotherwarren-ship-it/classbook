@@ -109,8 +109,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 <script>
 'use strict';
 /* ===== Classbook — Phase 1. Zero dependencies. Data lives only in this browser (IndexedDB). ===== */
-const APP_VERSION='3.6.0';
-const SCHEMA=4; // bump + add a MIGRATIONS entry whenever the stored data shape changes
+const APP_VERSION='3.7.0';
+const SCHEMA=5; // bump + add a MIGRATIONS entry whenever the stored data shape changes
 
 /* ---------- helpers ---------- */
 const $=(s,r=document)=>r.querySelector(s);
@@ -204,9 +204,9 @@ function freshState(){return{
  settings:{teacher:'AWA',tutor:'11AWa',bells:SCHOOL.bells,briefingDays:SCHOOL.briefingDays,terms:SCHOOL.terms,closures:SCHOOL.closures,codeMap:{},lock:{pinHash:null,salt:null,credId:null,idleMin:10},retentionDays:365,sdm:false,reqReminder:true,equipment:['Rulers','Glue sticks','Scissors','Loaned pens','Loaned pencils','Calculators','Goggles']},
  timetables:[{id:'tt-2027-01',from:'2027-01-05',grid:TT_JAN27}],
  layouts:{default:{rows:4,desks:4,seats:2,aisleAfter:2,teacher:{row:3,desk:1},demo:true}},
- classes:{},pupils:{},seating:{},lessons:{},comments:[],commentBank:BANK.slice(),sw:{},reminders:[],markbook:{},homework:[],req:{weeks:{}},reqHistory:[],todos:[]}}
+ classes:{},pupils:{},seating:{},lessons:{},comments:[],commentBank:BANK.slice(),sw:{},reminders:[],markbook:{},homework:[],req:{weeks:{}},reqHistory:[],todos:[],units:{},sow:{}}}
 const PRELOAD=null; // preview build only: initials-only class lists, never in the GitHub build
-const MIGRATIONS={2:s=>{s.homework=s.homework||[];for(const mb of Object.values(s.markbook||{}))for(const c of mb.cols)c.cat=c.cat||'Test'},3:s=>{s.req=s.req||{weeks:{}};s.reqHistory=s.reqHistory||[];if(s.settings)s.settings.closures=SCHOOL.closures},4:s=>{s.todos=s.todos||[]}};
+const MIGRATIONS={2:s=>{s.homework=s.homework||[];for(const mb of Object.values(s.markbook||{}))for(const c of mb.cols)c.cat=c.cat||'Test'},3:s=>{s.req=s.req||{weeks:{}};s.reqHistory=s.reqHistory||[];if(s.settings)s.settings.closures=SCHOOL.closures},4:s=>{s.todos=s.todos||[]},5:s=>{s.units=s.units||{};s.sow=s.sow||{}}};
 function migrate(s){s.meta=s.meta||{};let v=s.meta.schema||1;while(v<SCHEMA){v++;MIGRATIONS[v]&&MIGRATIONS[v](s)}s.meta.schema=SCHEMA;const f=freshState();for(const k in f)if(!(k in s))s[k]=f[k];for(const k in f.settings)if(!(k in s.settings))s.settings[k]=f.settings[k];return s}
 
 const DB={db:null,mem:false,
@@ -215,7 +215,7 @@ const DB={db:null,mem:false,
  putMany(o){if(this.mem)return Promise.resolve();return new Promise((res,rej)=>{const t=this.db.transaction('kv','readwrite');const st=t.objectStore('kv');for(const[k,v]of Object.entries(o))st.put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})},
  clear(){if(this.mem)return Promise.resolve();return new Promise(res=>{const t=this.db.transaction('kv','readwrite');t.objectStore('kv').clear();t.oncomplete=res})}};
 let S;const dirty=new Set();let saveT;
-function save(...keys){keys.forEach(k=>dirty.add(k));clearTimeout(saveT);saveT=setTimeout(flush,250);if(buddy&&keys.some(k=>k==='reminders'||k==='timetables'))buddySoon();if(bangle&&!bangleBusy&&keys.includes('reminders'))bangleSoon()}
+function save(...keys){keys.forEach(k=>dirty.add(k));SOWV++;clearTimeout(saveT);saveT=setTimeout(flush,250);if(buddy&&keys.some(k=>k==='reminders'||k==='timetables'))buddySoon();if(bangle&&!bangleBusy&&keys.includes('reminders'))bangleSoon()}
 async function flush(){if(!dirty.size)return;const o={};dirty.forEach(k=>o[k]=S[k]);dirty.clear();try{await DB.putMany(o)}catch(e){toast('Save failed: '+e.message,5000)}}
 function saveAll(){Object.keys(S).forEach(k=>dirty.add(k));return flush()}
 addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
@@ -298,7 +298,7 @@ function weekGrid(ws,pick){const now=new Date();const bells=S.settings.bells;
    if(last&&cls&&last.cls===cls&&bells[bi-1]&&bells[bi-1].type==='period'){last.span++;last.el.style.gridRow=`${last.row} / span ${last.span}`;last.endB=b;last.upd();return}
    const st={cls,row,span:1,startB:b,endB:b};
    const el=h('button',{class:'ws'+(cls?'':' nc'),style:{gridColumn:col,gridRow:row,'--yc':YC[yearOf(cls)]||'var(--p3)'},onclick:()=>pick?pick.slot(d,st.startB,cls||'free'):go({view:'lesson',date:ymd(d),n:b.n})});
-   st.el=el;st.upd=()=>{const key=`${ymd(d)}|P${st.startB.n}`;const L=S.lessons[key];const s0=at(d,st.startB.s),e0=at(d,st.endB.e);el.classList.toggle('now',now>=s0&&now<e0);if(pick)el.classList.toggle('past',s0<now);const tq=slotTodos(s0,e0);const rem=cls?openReminders(r=>r.cls===cls).length:0;el.innerHTML='';el.append(h('b',{},cls||'NC'),h('div',{class:'small muted'},`${st.startB.s}–${st.endB.e}`,S.classes[cls]?.room?` · ${S.classes[cls].room}`:''),h('div',{class:'small'},L?.rec?'✓ AtL ':'',S.homework.some(x=>x.dueKey===key)?'📚 ':'',L?.note?'✎ ':'',L?.kit?'⚗ ':'',rem?`🔔${rem} `:'',tq?`☑${tq}`:''))};st.upd();
+   st.el=el;st.upd=()=>{const key=`${ymd(d)}|P${st.startB.n}`;const L=S.lessons[key];const s0=at(d,st.startB.s),e0=at(d,st.endB.e);el.classList.toggle('now',now>=s0&&now<e0);if(pick)el.classList.toggle('past',s0<now);const tq=slotTodos(s0,e0);const rem=cls?openReminders(r=>r.cls===cls).length:0;el.innerHTML='';el.append(h('b',{},cls||'NC'),h('div',{class:'small muted'},`${st.startB.s}–${st.endB.e}`,S.classes[cls]?.room?` · ${S.classes[cls].room}`:''),h('div',{class:'small'},L?.rec?'✓ AtL ':'',S.homework.some(x=>x.dueKey===key)?'📚 ':'',L?.note?'✎ ':'',L?.kit?'⚗ ':'',rem?`🔔${rem} `:'',tq?`☑${tq}`:''),(()=>{const sl=cls&&sowLabel(key,cls);return sl?h('div',{class:'small',style:{color:'var(--ac)',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',maxWidth:'100%'}},'📘 '+sl):''})())};st.upd();
    last=cls?st:null;g.append(el)})}
  return g}
 function viewWeek(m){const ws=parseYmd(R.week||defaultWeek());const now=new Date();const bells=S.settings.bells;
@@ -324,6 +324,7 @@ function viewLesson(m){const c=lessonCtx(R.date,R.n);if(!c){m.append(h('p',{},'N
    h('button',{onclick:()=>reminderDialog({cls:c.cls})},'+ Reminder'),h('button',{onclick:()=>setHomework(c)},'Set HW'),h('button',{onclick:()=>noteDialog(c,L)},L.note?'✎ Note':'Note'),h('button',{class:'pri',onclick:()=>eolSheet(c)},'End of lesson')),
   h('div',{class:'row',style:{marginTop:'10px'}},['view','effort','hw','arrange'].map(md=>h('button',{class:MODE===md?'on':'',onclick:()=>{MODE=md;SEL=null;render()}},{view:'Pupils',effort:'AtL',hw:'Homework',arrange:'Arrange seats'}[md])),
    h('span',{class:'grow'}),L.rec?h('span',{class:'muted small'},'✓ AtL recorded'):null),
+  sowChip(c),
   MODE==='effort'?h('div',{class:'row pal',style:{marginTop:'10px'}},[5,3,2,1,0].map(v=>h('button',{class:PAINT===v?'on':'',onclick:()=>{PAINT=v;render()}},h('span',{class:'e'+v},EFFORT[v]))),h('button',{class:PAINT===4?'on':'',onclick:()=>{PAINT=4;render()}},'Good (reset)'),h('button',{class:'pri',onclick:()=>{L.rec=true;save('lessons');toast('AtL saved — everyone else is Good');render()}},L.rec?'Saved ✓':'Save: rest are Good'),h('div',{class:'small muted',style:{width:'100%'}},'Pick a level, then tap pupils. Everyone you don\'t tap counts as Good.')):null,
   MODE==='hw'?hwBar(c):null,
   MODE==='arrange'?h('div',{class:'row',style:{marginTop:'10px'}},h('div',{class:'small muted grow'},'Tap a pupil, then tap a seat (or another pupil to swap).'),h('button',{onclick:()=>{autoSeat(c.cls,pupils,'az');render()}},'Fill A–Z'),h('button',{onclick:()=>{autoSeat(c.cls,pupils,'rand');render()}},'Shuffle'),h('button',{class:'danger',onclick:async()=>{if(await confirmBox('Clear this seating plan?','Clear')){S.seating[c.cls]={seats:{}};save('seating');render()}}},'Clear')):null));
@@ -605,10 +606,11 @@ function viewHomework(m){const all=S.homework.slice().sort((a,b)=>a.due<b.due?1:
 function eolSheet(c){const L=lessonRec(c.key,c.cls);L.eolShown=true;save('lessons');const body=h('div');
  const d=modal(`End of lesson · ${c.cls} ${c.label}`,body,{onclose:()=>render()});
  const draw=()=>{body.innerHTML='';const ex=Object.entries(L.eff);const setHere=S.homework.filter(x=>x.setKey===c.key);const nx=nextGroupLesson(c.cls,c.last.end);const due=openReminders(r=>r.cls===c.cls&&new Date(r.due)<=c.last.end);L.got=L.got||[];
-  body.append(
+  const sw=sowEol(c,draw);body.append(
+   sw?h('h3',{},'Scheme of work · how far did you get?'):'',sw||'',
    h('h3',{},'1 · AtL'),h('div',{class:'row'},h('span',{class:'grow'},ex.length?ex.map(([pid,v])=>`${short(P(pid))}: ${EFFORT[v]}`).join(' · '):'No exceptions — everyone Good'),h('button',{onclick:()=>{d.close();MODE='effort';go({view:'lesson',date:c.date,n:c.first.n},R.view==='lesson')}},'Change'),h('button',{class:L.rec?'':'pri',onclick:()=>{L.rec=true;save('lessons');draw()}},L.rec?'Saved ✓':'Save')),
-   h('h3',{},'2 · Homework'),setHere.length?h('div',{class:'list'},setHere.map(x=>h('div',{class:'row'},h('span',{class:'grow'},`${x.title} · due ${fmtDT(new Date(x.due))}`),x.teams?h('span',{class:'muted small'},'on Teams ✓'):h('button',{onclick:()=>copyText(hwText(x))},'Copy for Teams')))):null,h('button',{onclick:()=>setHomework(c,draw)},setHere.length?'+ Another':'Set homework'),
-   h('h3',{},'3 · Kit for next time'),nx?h('div',{},h('div',{class:'small muted'},fmtCtx(nx)),h('textarea',{style:{minHeight:'70px'},placeholder:'Equipment for the next lesson',oninput:e=>{lessonRec(nx.key,c.cls).kit=e.target.value;save('lessons')}},(S.lessons[nx.key]||{}).kit||'')):h('div',{class:'muted'},'No next lesson in the timetable.'),
+   h('h3',{},'2 · Homework'),setHere.length?h('div',{class:'list'},setHere.map(x=>h('div',{class:'row'},h('span',{class:'grow'},`${x.title} · due ${fmtDT(new Date(x.due))}`),x.teams?h('span',{class:'muted small'},'on Teams ✓'):h('button',{onclick:()=>copyText(hwText(x))},'Copy for Teams')))):'',h('button',{onclick:()=>setHomework(c,draw)},setHere.length?'+ Another':'Set homework'),
+   h('h3',{},'3 · Kit for next time'),nx?h('div',{},h('div',{class:'small muted'},fmtCtx(nx)),h('textarea',{style:{minHeight:'70px'},placeholder:'Equipment for the next lesson',oninput:e=>{lessonRec(nx.key,c.cls).kit=e.target.value;save('lessons')}},(S.lessons[nx.key]||{}).kit||''),(()=>{const sg=!(S.lessons[nx.key]||{}).kit&&sowKitSuggestion(nx.key,c.cls);return sg?h('button',{onclick:()=>{lessonRec(nx.key,c.cls).kit=sg;save('lessons');draw()}},'Use the scheme’s kit list'):''})()):h('div',{class:'muted'},'No next lesson in the timetable.'),
    h('h3',{},'4 · Collect in'),h('div',{class:'row'},S.settings.equipment.map(it=>{const got=L.got.includes(it);return h('button',{class:'chip'+(got?' on':''),onclick:()=>{L.got=got?L.got.filter(x=>x!==it):[...L.got,it];save('lessons');draw()}},(got?'✓ ':'')+it)})),
    h('h3',{},'5 · Reminders due'),remList(due,draw),
    h('h3',{},'6 · Lesson note'),h('textarea',{style:{minHeight:'70px'},oninput:e=>{L.note=e.target.value;save('lessons')}},L.note||''),
@@ -666,6 +668,9 @@ function phase2Settings(sec){return[
  sec('Laptop',h('p',{class:'small muted'},'Each day: Save backup (it doubles as the sync file) and copy it to the laptop by USB. On the laptop, open Classbook and choose Laptop desk view to copy homework into Teams web, then bring the return file and the latest Arbor export back to the tablet.'),h('button',{onclick:()=>go({view:'desk'})},'Open laptop desk view')),
  sec('Desk buddy',h('p',{class:'small muted'},buddy?`Connected to ${buddy.dev.name}. Last sent ${S.meta.buddySent?fmtDT(new Date(S.meta.buddySent)):'—'}.`:'Not connected. Switch the desk buddy on, then connect.'),h('div',{class:'row'},h('button',{class:'pri',onclick:buddyConnect},buddy?'Reconnect':'Connect desk buddy'),buddy?h('button',{onclick:()=>{buddySend();toast('Sent')}},'Send today now'):null)),
  bangleCard(sec),
+ sec('Schemes of work',h('p',{class:'small muted'},'Import each unit’s technician order sheet, criteria sheet and resources index. Then choose the unit for a class from its lesson.'),
+  Object.values(S.units).length?h('div',{class:'list'},Object.values(S.units).sort((a,b)=>a.code.localeCompare(b.code)).map(U=>h('div',{class:'row'},h('span',{class:'grow'},h('b',{},U.code+' '),U.title,h('span',{class:'small muted'},` · ${U.lessons.length} lessons · ${U.lessons.reduce((a,L)=>a+L.items.length,0)} kit lines · ${U.lessons.reduce((a,L)=>a+L.files.length,0)} files · classes: ${Object.entries(S.sow).filter(([k,v])=>v.unit===U.code).map(([k])=>k).join(', ')||'none'}`)),h('button',{class:'ghost',onclick:async()=>{if(await confirmBox(`Remove ${U.code}? Classes on it lose their place.`,'Remove')){delete S.units[U.code];for(const k of Object.keys(S.sow))if(S.sow[k].unit===U.code)delete S.sow[k];save('units','sow');render()}}},'Remove')))):h('div',{class:'muted small'},'No units yet.'),
+  h('div',{class:'row',style:{marginTop:'8px'}},h('button',{class:'pri',onclick:importUnitDialog},'Import a unit…'),h('span',{class:'muted'},'Benches in your lab'),h('input',{type:'number',min:1,max:20,value:S.settings.benches||8,style:{width:'80px'},onchange:e=>{S.settings.benches=+e.target.value||8;save('settings');SOWV++}}))),
  sec('Requisitions',h('label',{class:'row',style:{color:'var(--tx)'}},h('input',{type:'checkbox',style:{width:'auto',minHeight:0},checked:S.settings.reqReminder,onchange:e=>{S.settings.reqReminder=e.target.checked;save('settings')}}),'Remind me on Thursday at 15:45 to finish next week’s requisition'),h('label',{},'Initials printed on the sheet'),h('input',{value:S.settings.teacher,style:{width:'120px'},onchange:e=>{S.settings.teacher=e.target.value.trim().toUpperCase()||'AWA';save('settings')}}),h('p',{class:'small muted'},`Past kit lists available to reuse: ${S.reqHistory.length}. Bring in the history file with “Bring in a file from the laptop”.`)),
  sec('Equipment to collect in',h('textarea',{style:{minHeight:'120px'},onchange:e=>{S.settings.equipment=e.target.value.split('\n').map(s=>s.trim()).filter(Boolean);save('settings')}},S.settings.equipment.join('\n')),h('p',{class:'small muted'},'One item per line. These appear on the end-of-lesson sheet.'))]}
 
@@ -715,7 +720,7 @@ function reuseDialog(cls,onPick){const q=h('input',{placeholder:'Search, e.g. co
 function viewReq(m){const mon=R.week||reqDefaultWeek();const ws=parseYmd(mon);const blocks=weekBlocks(mon);const am=new Set(amendedKeys(mon));const w=S.req.weeks[mon];
  const daySel=h('select',{style:{width:'auto'}},h('option',{value:''},'Print one day…'),[0,1,2,3,4].map(i=>h('option',{value:i},fmtDay(addDays(ws,i)))));daySel.onchange=()=>{if(daySel.value!=='')printHtml(reqSheetHtml(mon,{day:+daySel.value}));daySel.value=''};
  m.append(h('div',{class:'row',style:{marginBottom:'8px'}},h('button',{onclick:()=>go({view:'req',week:ymd(addDays(ws,-7))},true)},'‹'),h('div',{class:'grow',style:{textAlign:'center'}},h('b',{},`Requisition · w/c ${fmtDay(ws)} ${ws.getFullYear()}`),h('div',{class:'small',style:{color:w?(am.size?'var(--warn)':'var(--ok)'):'var(--mu)'}},reqStatus(mon))),h('button',{onclick:()=>go({view:'req'},true)},'Next due'),h('button',{onclick:()=>go({view:'req',week:ymd(addDays(ws,7))},true)},'›')),
-  h('div',{class:'row',style:{marginBottom:'10px'}},h('button',{class:w&&!am.size?'':'pri',onclick:()=>{markSent(mon);toast('Marked as sent');render()}},w?(am.size?'Mark amendments sent':'Sent ✓ (mark again)'):'Mark as sent'),h('button',{onclick:()=>printHtml(reqSheetHtml(mon))},'Print week'),daySel,h('span',{class:'small muted grow'},'Usually printed from the laptop desk view. Deadline Thursday 15:45.')));
+  h('div',{class:'row',style:{marginBottom:'10px'}},h('button',{class:w&&!am.size?'':'pri',onclick:()=>{markSent(mon);toast('Marked as sent');render()}},w?(am.size?'Mark amendments sent':'Sent ✓ (mark again)'):'Mark as sent'),h('button',{onclick:()=>printHtml(reqSheetHtml(mon))},'Print week'),daySel,(()=>{const todo=blocks.filter(b=>b.cls&&!((S.lessons[b.key]||{}).kit||'').trim()&&sowKitSuggestion(b.key,b.cls));return todo.length?h('button',{class:'pri',onclick:()=>{todo.forEach(b=>{lessonRec(b.key,b.cls).kit=sowKitSuggestion(b.key,b.cls)});save('lessons');toast(`${todo.length} suggested kit list${todo.length===1?'':'s'} accepted`);render()}},`Accept ${todo.length} suggestion${todo.length===1?'':'s'}`):''})(),h('span',{class:'small muted grow'},'Usually printed from the laptop desk view. Deadline Thursday 15:45.')));
  const pn=periodNums();const g=h('div',{class:'week',style:{gridTemplateRows:`auto ${pn.map(()=>'minmax(90px,auto)').join(' ')}`}});g.append(h('div'));
  for(let i=0;i<5;i++)g.append(h('div',{class:'wh',style:{gridColumn:i+2,gridRow:1}},h('b',{},fmtDay(addDays(ws,i)))));
  pn.forEach((n,ri)=>g.append(h('div',{class:'wt',style:{gridColumn:1,gridRow:ri+2}},h('b',{style:{color:'var(--tx)',fontSize:'15px'}},'P'+n))));
@@ -724,10 +729,11 @@ function viewReq(m){const mon=R.week||reqDefaultWeek();const ws=parseYmd(mon);co
   if(!b.cls){g.append(h('div',{class:'ws nc',style:{gridColumn:col,gridRow:`${row} / span ${span}`}},'NC'));continue}
   const L=lessonRec(b.key,b.cls);const pp=paperStr(b.cls);
   const ta=h('textarea',{placeholder:'Kit…',style:{minHeight:'60px',fontSize:'14px',padding:'6px'},oninput:e=>{L.kit=e.target.value;save('lessons')}},L.kit||'');
+  const sg=!(L.kit||'').trim()&&sowKitSuggestion(b.key,b.cls);const sgBox=sg?h('div',{class:'small',style:{border:'1px dashed var(--ac)',borderRadius:'8px',padding:'6px',whiteSpace:'pre-wrap',width:'100%',opacity:.85}},h('div',{class:'row',style:{gap:'4px'}},h('b',{class:'grow',style:{color:'var(--ac)'}},'Suggested · '+sowLabel(b.key,b.cls)),h('button',{class:'pri',style:{minHeight:'34px'},onclick:()=>{L.kit=sg;save('lessons');render()}},'Accept')),sg):'';
   const room=h('input',{value:roomOf(b,L),placeholder:'room',style:{width:'70px',minHeight:'34px',padding:'4px 6px',fontSize:'13px'},onchange:e=>{L.room=e.target.value.trim();save('lessons')}});
   g.append(h('div',{class:'ws',style:{gridColumn:col,gridRow:`${row} / span ${span}`,'--yc':YC[yearOf(b.cls)]||'var(--p3)',justifyContent:'flex-start',gap:'4px'}},
    h('div',{class:'row',style:{width:'100%',gap:'4px'}},h('b',{},b.cls),room,am.has(b.key)?h('span',{class:'badge',style:{background:'var(--warn)',color:'#111'}},'amended'):null),
-   pp?h('div',{class:'small muted'},'Paper: '+pp):null,ta,
+   pp?h('div',{class:'small muted'},'Paper: '+pp):null,sg?sgBox:ta,
    h('div',{class:'row',style:{gap:'4px'}},h('button',{style:{minHeight:'40px'},onclick:()=>reuseDialog(b.cls,(k,add)=>{L.kit=add&&L.kit?L.kit+'\n'+k:k;save('lessons');render()})},'Reuse'),h('button',{class:'ghost',style:{minHeight:'40px'},onclick:()=>printHtml(reqSheetHtml(mon,{key:b.key}))},'Print'))))}
  m.append(g)}
 
@@ -872,6 +878,108 @@ function purgeTodos(){const cut=addDays(new Date(),-S.settings.retentionDays).to
 function deskTodoCard(){DESK.todos=DESK.todos||[];const ta=h('textarea',{placeholder:'Paste the agent’s JSON here',style:{minHeight:'90px'}});
  return h('div',{class:'card'},h('h3',{style:{marginTop:0}},`Bulletin tasks for the tablet (${DESK.todos.length})`),h('p',{class:'small muted'},'Paste the Copilot agent’s output. The tasks go into the return file and land in the tablet’s To-do inbox.'),ta,
   h('div',{class:'row',style:{marginTop:'8px'}},h('button',{class:'pri',onclick:()=>{try{const items=parseBulletin(ta.value);DESK.todos.push(...items);toast(`${items.length} task${items.length===1?'':'s'} added to the return file`);render()}catch(e){toast(e.message,5000)}}},'Add to return file'),DESK.todos.length?h('button',{class:'ghost',onclick:()=>{DESK.todos=[];render()}},'Remove all'):null))}
+
+/* ===================== SCHEMES OF WORK (units, class progress, kit drafts) ===================== */
+// S.units[code] = {code,title,sizes:{bench,pair,group},lessons:[{id,n,title,cgp,crit:{f,b,h},items:[...],files:[...]}],src:{}}
+// S.sow[cls] = {unit,next,set}  — next = index of the next lesson to teach. S.lessons[key].sow = {from,done:[idx]} records a taught block.
+let SOWV=0,SOWMEMO=null;
+const PERS=['pupil','pair','group','station','bench','class','teacher'];
+const cleanT=s=>String(s??'').replace(/\s+/g,' ').trim();
+async function readXlsxSheets(buf){const z=await unzip(buf);const X=t=>new DOMParser().parseFromString(t,'application/xml');const ss=[];const sst=await z.text('xl/sharedStrings.xml');if(sst)for(const si of X(sst).getElementsByTagName('si'))ss.push([...si.getElementsByTagName('t')].map(t=>t.textContent).join(''));
+ const wb=X(await z.text('xl/workbook.xml')||'<w/>');const rels={};for(const r of X(await z.text('xl/_rels/workbook.xml.rels')||'<r/>').getElementsByTagName('Relationship')){const t=r.getAttribute('Target');rels[r.getAttribute('Id')]=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,'')}
+ const out=[];for(const sh of wb.getElementsByTagName('sheet')){const path=rels[sh.getAttribute('r:id')];const doc=X(await z.text(path)||'<x/>');const rows=[];for(const row of doc.getElementsByTagName('row')){const arr=[];for(const c of row.getElementsByTagName('c')){const t=c.getAttribute('t');let v;if(t==='inlineStr')v=[...c.getElementsByTagName('t')].map(n=>n.textContent).join('');else{const ve=c.getElementsByTagName('v')[0];v=ve?ve.textContent:'';if(t==='s')v=ss[+v]??''}arr[colIdx(c.getAttribute('r'))]=v}rows.push(arr)}out.push({name:sh.getAttribute('name'),rows})}return out}
+async function readDocx(buf){const z=await unzip(buf);const doc=new DOMParser().parseFromString(await z.text('word/document.xml')||'<x/>','application/xml');const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+ const ptext=p=>[...p.getElementsByTagNameNS(W,'t')].map(t=>t.textContent).join('');const cellText=tc=>[...tc.getElementsByTagNameNS(W,'p')].map(ptext).filter(s=>s.trim()).join('\n');
+ const tables=[...doc.getElementsByTagNameNS(W,'tbl')].map(t=>[...t.getElementsByTagNameNS(W,'tr')].map(tr=>[...tr.getElementsByTagNameNS(W,'tc')].map(cellText)));
+ const paras=[...doc.getElementsByTagNameNS(W,'p')].map(ptext).filter(s=>s.trim());return{tables,paras}}
+function unitCodeFrom(s){const m=String(s).match(/(?:^|[^0-9A-Za-z])((?:1[0-3]|[7-9])\s?[CBP]\d{1,2})(?=[^0-9]|$)/);return m?m[1].replace(/\s/g,'').toUpperCase():''}
+function shortCodeFrom(s){const m=String(s).match(/(?:^|[^0-9A-Za-z])([CBP]\d{1,2})(?=[^0-9]|$)/);return m?m[1].toUpperCase():''}
+// --- parse each kind of file into a partial unit ---
+function parseOrderSheet(rows,name){const hi=rows.findIndex(r=>r&&cleanT(r[0]).toLowerCase()==='lesson'&&/activity/i.test(r[1]||'')&&/item/i.test(r[2]||''));if(hi<0)return null;
+ const head=rows[hi].map(x=>cleanT(x).toLowerCase());const col=k=>head.findIndex(x=>x.startsWith(k));const ci={l:0,a:1,i:2,e:col('each'),p:col('per'),g:col('pupils in'),pr:col('prep'),s:col('safety')};
+ const par=k=>{const r=rows.slice(0,hi).find(r=>r&&new RegExp(k,'i').test(r[0]||''));return r?+r[1]||0:0};
+ const sizes={bench:par('bench|station')||8,pair:par('pair')||2,group:par('group')||3};
+ const tr=rows.slice(0,hi).map(r=>cleanT((r||[])[0])).find(t=>/order|technician/i.test(t))||'';
+ const items=[];for(const r of rows.slice(hi+1)){if(!r||!cleanT(r[ci.i]))continue;const ls=cleanT(r[0]);const n=parseInt(ls);const per=cleanT(r[ci.p]).toLowerCase();
+  items.push({lesson:isNaN(n)?ls:n,act:cleanT(r[ci.a]),item:cleanT(r[ci.i]),each:+r[ci.e]||1,per:PERS.includes(per)?per:'class',grp:+r[ci.g]||0,prep:cleanT(r[ci.pr]),safety:cleanT(r[ci.s])})}
+ return{kind:'Technician order sheet',title:tr.replace(/:\s*technician.*$/i,'').trim(),code:unitCodeFrom(name)||unitCodeFrom(tr),short:shortCodeFrom(tr)||shortCodeFrom(name),sizes,items}}
+function parseIndex(rows,name){const hi=rows.findIndex(r=>r&&r.some(x=>/folder path/i.test(x||''))&&r.some(x=>/file name/i.test(x||'')));if(hi<0)return null;const h0=rows[hi].map(x=>cleanT(x).toLowerCase());const fp=h0.indexOf('folder path'),fn=h0.indexOf('file name');
+ const files=[];let code='',title='';for(const r of rows.slice(hi+1)){const folder=cleanT(r&&r[fp]),file=cleanT(r&&r[fn]);if(!folder||!file||file.startsWith('.')||!/\.[a-z0-9]{2,5}$/i.test(file))continue;
+  const segs=folder.split(/[\\/]/);const li=segs.findIndex(s=>/^L\d{1,2}\b/i.test(s));const unitSeg=li>0?segs[li-1]:segs[segs.length-1];
+  if(!code){const m=unitSeg.replace(/^.*?-\s*/,'');code=unitCodeFrom(m)||unitCodeFrom(unitSeg);title=m.replace(/^\s*\d{1,2}[CBP]\d{1,2}\s*/i,'').replace(/\s+20\d\d\s*$/,'').trim()}
+  const lseg=li>=0?segs[li]:'';const ln=lseg?parseInt(lseg.slice(1)):null;const ltitle=lseg.replace(/^L\d{1,2}\s*/i,'').trim();const sub=li>=0?segs.slice(li+1).join('/'):segs.slice(segs.indexOf(unitSeg)+1).join('/');
+  const sm=file.match(/Set\s?([1-4])/i);files.push({lesson:ln,ltitle,dirt:/dirt/i.test(sub),sub,name:file,set:sm?+sm[1]:0,path:folder.replace(/^[A-Z]:\\Users\\[^\\]+\\/i,'')+'\\'+file})}
+ return{kind:'Resources index',code:code||unitCodeFrom(name),title,files}}
+function parseCriteria(doc,name){const t=doc.tables.flat();const rows=t.filter(r=>r.length>=5);const hdr=rows.findIndex(r=>/^lesson$/i.test(cleanT(r[0]))&&/foundation/i.test(r[1]||''));if(hdr<0)return null;
+ const head=[...doc.paras,...doc.tables.flat().flat()].join('\n');const tm=head.match(/([CBP]\d{1,2})\s*·\s*Criteria sheet\s*\n?([^\n]*)/i);
+ const lessons=[];let last=null;for(const r of rows){const k=cleanT(r[0]);if(/^lesson$/i.test(k))continue;const split=s=>String(s||'').split('\n').map(cleanT).filter(Boolean);const notes=split(r[4]);
+  const L={id:/^dirt$/i.test(k)?`DIRT${last??''}`:'L'+parseInt(k),n:/^dirt$/i.test(k)?null:parseInt(k),title:notes[0]||'',cgp:notes.slice(1).join(' · '),crit:{f:split(r[1]),b:split(r[2]),h:split(r[3])}};if(L.n==null&&!/^dirt$/i.test(k))continue;if(L.n!=null)last=L.n;lessons.push(L)}
+ return{kind:'Criteria sheet',code:unitCodeFrom(name),short:tm?tm[1].toUpperCase():shortCodeFrom(name),title:tm?cleanT(tm[2]):'',lessons}}
+async function parseUnitFile(f){const buf=await f.arrayBuffer();const nm=f.name;
+ if(/\.docx$/i.test(nm)){const r=parseCriteria(await readDocx(buf),nm);if(!r)throw Error(`${nm}: no criteria table found`);return r}
+ if(/\.xlsb$/i.test(nm))throw Error(`${nm}: open it in Excel and Save As .xlsx first`);
+ let sheets;if(/\.csv$/i.test(nm))sheets=[{rows:readCsv(await f.text())}];else sheets=await readXlsxSheets(buf);
+ for(const s of sheets){const r=parseOrderSheet(s.rows,nm)||parseIndex(s.rows,nm);if(r)return r}throw Error(`${nm}: not an order sheet or resources index`)}
+// --- merge parts into a unit ---
+function lessonKey(n){return'L'+n}
+function mergeUnit(code,title,parts){const U=S.units[code]||(S.units[code]={code,title:'',sizes:{bench:8,pair:2,group:3},lessons:[],src:{}});if(title)U.title=title;
+ const get=(id,n)=>{let L=U.lessons.find(x=>x.id===id);if(!L){L={id,n,title:'',cgp:'',crit:{f:[],b:[],h:[]},items:[],files:[]};U.lessons.push(L)}return L};
+ for(const p of parts){U.src[p.kind]=new Date().toISOString();if(!U.title&&p.title)U.title=p.title;
+  if(p.kind==='Criteria sheet'){const order=[];for(const l of p.lessons){const L=get(l.id,l.n);if(l.title)L.title=l.title;L.cgp=l.cgp;L.crit=l.crit;order.push(L.id)}U.order=order}
+  if(p.kind==='Technician order sheet'){U.sizes=p.sizes;U.lessons.forEach(L=>L.items=[]);for(const it of p.items){const L=get(typeof it.lesson==='number'?lessonKey(it.lesson):String(it.lesson).replace(/\s/g,'').toUpperCase(),typeof it.lesson==='number'?it.lesson:null);L.items.push(it)}}
+  if(p.kind==='Resources index'){U.lessons.forEach(L=>L.files=[]);for(const f of p.files){if(f.lesson==null)continue;const id=f.dirt?`DIRT${f.lesson}`:lessonKey(f.lesson);const L=get(id,f.dirt?null:f.lesson);if(!f.dirt&&f.ltitle&&!L.title)L.title=f.ltitle;L.files.push({name:f.name,set:f.set,path:f.path,sub:f.sub})}}}
+ // order: criteria order first, then any others by number (DIRT straight after its test)
+ const pos=id=>{const i=(U.order||[]).indexOf(id);if(i>=0)return i;const m=id.match(/^(DIRT)?L?(\d+)/);return 1000+(m?+m[2]*2+(m[1]?1:0):999)};
+ U.lessons.sort((a,b)=>pos(a.id)-pos(b.id));U.lessons.forEach(L=>{if(!L.title)L.title=L.id.startsWith('DIRT')?'DIRT — improve your test':`Lesson ${L.n}`});save('units');SOWV++;return U}
+function importUnitDialog(){const inp=h('input',{type:'file',multiple:true,accept:'.xlsx,.docx,.csv,.xlsb'});const out=h('div',{class:'small'});let parts=[];
+ const code=h('input',{placeholder:'e.g. 7C2',style:{width:'110px'}}),title=h('input',{placeholder:'Unit title'});
+ const d=modal('Import a unit',h('div',{},h('p',{class:'small muted'},'Choose one unit’s files together: its technician order sheet (.xlsx), criteria sheet (.docx) and resources index (.xlsx). Any one of them is enough to start; import the others later to add to it.'),inp,out,
+  h('div',{class:'row',style:{marginTop:'8px'}},h('span',{class:'muted'},'Unit'),code,title)),{actions:[{label:'Import',cls:'pri',fn:()=>{const c=code.value.trim().toUpperCase().replace(/\s/g,'');if(!/^\d{1,2}[CBP]\d{1,2}$/.test(c)){toast('Give the unit code with its year, e.g. 7C2 or 8C3',4000);return false}if(!parts.length){toast('Choose the files first');return false}
+   const U=mergeUnit(c,title.value.trim(),parts);toast(`${U.code} ${U.title}: ${U.lessons.length} lessons, ${U.lessons.reduce((a,L)=>a+L.items.length,0)} kit lines, ${U.lessons.reduce((a,L)=>a+L.files.length,0)} files`,5000);render()}}]});
+ inp.onchange=async()=>{parts=[];out.innerHTML='';for(const f of inp.files){try{const p=await parseUnitFile(f);parts.push(p);out.append(h('div',{},'✓ ',h('b',{},p.kind),` · ${f.name} · `,p.items?`${p.items.length} kit lines`:p.files?`${p.files.length} files`:`${p.lessons.length} lessons`))}catch(e){out.append(h('div',{style:{color:'var(--bad)'}},'✕ '+e.message))}}
+  const full=parts.map(p=>p.code).find(Boolean);const sh=parts.map(p=>p.short).find(Boolean);const guess=full||(sh&&Object.keys(S.units).find(k=>k.endsWith(sh)))||'';if(!code.value)code.value=guess;if(!title.value)title.value=(S.units[guess]||{}).title||parts.map(p=>p.title).find(Boolean)||'';
+  if(!full&&sh&&!guess)out.append(h('div',{style:{color:'var(--warn)'}},`These files say ${sh} but not the year. Type the full code, e.g. 7${sh}.`))}}
+// --- per-class progress ---
+const classSet=cls=>{const C=S.sow[cls];if(C&&C.set)return C.set;const m=String(cls).match(/(\d)$/);return yearOf(cls)<=11&&m&&+m[1]>=1&&+m[1]<=3?+m[1]:0};
+function sowPlans(){const key=SOWV+'|'+Math.floor(Date.now()/60000);if(SOWMEMO&&SOWMEMO.k===key)return SOWMEMO.v;const plan={},ptr={};
+ for(const[cls,C]of Object.entries(S.sow||{})){const U=S.units[C.unit];if(U&&C.next<U.lessons.length)ptr[cls]={U,i:C.next}}
+ const now=new Date();let ws=weekStart(now);for(let w=0;w<26&&Object.keys(ptr).length;w++,ws=addDays(ws,7))for(const b of weekBlocks(ymd(ws))){const p=b.cls&&ptr[b.cls];if(!p||b.c.last.end<=now||(S.lessons[b.key]||{}).sow)continue;
+  const k=b.last-b.n+1,arr=[];for(let j=0;j<k&&p.i<p.U.lessons.length;j++)arr.push(p.i++);plan[b.key]={unit:p.U.code,idx:arr};if(p.i>=p.U.lessons.length)delete ptr[b.cls]}
+ SOWMEMO={k:key,v:plan};return plan}
+function blockSow(key,cls){const L=S.lessons[key];const C=S.sow[cls];if(L&&L.sow&&S.units[L.sow.unit])return{unit:L.sow.unit,idx:L.sow.done,taught:true};const p=sowPlans()[key];return p?{...p,taught:false}:null}
+function sowLabel(key,cls){const b=blockSow(key,cls);if(!b||!b.idx.length)return'';const U=S.units[b.unit];return(b.taught?'✓ ':'')+b.idx.map(i=>U.lessons[i].id.replace(/^DIRT\d*/,'DIRT')).join('+')+' '+U.lessons[b.idx[0]].title}
+// kit text for a block, scaled to the class
+function scaleItem(it,U,n){const z=U.sizes;const g=it.grp||(it.per==='pair'?z.pair:it.per==='group'?z.group:0);const benches=S.settings.benches||z.bench;
+ const q={pupil:n,pair:Math.ceil(n/(g||2)),group:Math.ceil(n/(g||3)),station:benches,bench:benches,class:1,teacher:1}[it.per]??1;return q*(it.each||1)}
+const noEyes=s=>s.replace(/;?\s*(eye protection|goggles)\b[^;]*/gi,'').replace(/^[;:\s]+|[;\s]+$/g,'');
+function kitFor(unit,idx,cls){const U=S.units[unit];if(!U)return'';const n=classPupils(cls).length||30;const out=[];
+ for(const i of idx){const L=U.lessons[i];if(!L.items.length)continue;out.push(`${L.id} ${L.title}`);for(const it of L.items){const q=scaleItem(it,U,n);out.push(`${q} × ${it.item}${/teacher/.test(it.per)?' (teacher)':''}${/demo/i.test(it.act)&&!/teacher/.test(it.per)?' (demo)':''}`);if(it.prep)out.push(`   Prep: ${it.prep}`);const sf=noEyes(it.safety||'');if(sf)out.push(`   Safety: ${sf}`)}}
+ return out.join('\n')}
+function sowKitSuggestion(key,cls){const b=blockSow(key,cls);if(!b||b.taught||!b.idx.length)return'';return kitFor(b.unit,b.idx,cls)}
+// --- dialogs ---
+function sowChip(c){const C=S.sow[c.cls];const b=blockSow(c.key,c.cls);const U=C&&S.units[C.unit];
+ const lab=!Object.keys(S.units).length?'Scheme of work: import a unit in ⚙':!U?'Choose scheme of work':b&&b.idx.length?`${U.code} · ${sowLabel(c.key,c.cls)}`:C.next>=U.lessons.length?`${U.code} finished — choose the next unit`:`${U.code} · next: ${U.lessons[C.next].id} ${U.lessons[C.next].title}`;
+ return h('button',{class:'chip',style:{marginTop:'8px'},onclick:()=>Object.keys(S.units).length?sowDialog(c):go({view:'settings'})},'📘 '+lab)}
+function lessonPanel(U,L,set){const files=L.files.filter(f=>!f.set||!set||f.set===set);const cr=L.crit||{f:[],b:[],h:[]};
+ return h('div',{class:'card',style:{background:'var(--p2)'}},h('b',{},`${L.id} · ${L.title}`),L.cgp?h('span',{class:'small muted'},' · '+L.cgp):'',
+  (cr.f.length||cr.b.length||cr.h.length)?h('div',{class:'small',style:{marginTop:'6px'}},[['Foundation',cr.f],['Both',cr.b],['Higher',cr.h]].filter(x=>x[1].length).map(([k,v])=>h('div',{},h('b',{},k+': '),v.join(' · ')))):'',
+  L.items.length?h('div',{class:'small',style:{marginTop:'6px',whiteSpace:'pre-wrap'}},h('b',{},'Kit (this class): '),'\n'+L.items.map(it=>`${it.act}: ${it.item}${it.safety?'  ⚠ '+it.safety:''}`).join('\n')):'',
+  files.length?h('div',{class:'small',style:{marginTop:'6px'}},h('b',{},`Files${set?' for Set '+set:''}: `),h('div',{class:'list'},files.map(f=>h('div',{class:'row',style:{gap:'6px'}},h('span',{class:'grow'},f.sub?f.sub+' / ':'',f.name),h('button',{class:'ghost',style:{minHeight:'34px'},onclick:()=>copyText(f.path)},'Copy path'))))):'')}
+function sowDialog(c){const cls=c.cls;const C=S.sow[cls]||{unit:'',next:0,set:0};const usel=h('select',{},h('option',{value:''},'— no scheme —'),Object.values(S.units).sort((a,b)=>a.code.localeCompare(b.code)).map(U=>h('option',{value:U.code,selected:U.code===C.unit},`${U.code} ${U.title}`)));
+ const lsel=h('select',{}),ssel=h('select',{style:{width:'auto'}},[0,1,2,3].map(n=>h('option',{value:n,selected:(C.set||0)===n},n?'Set '+n:`Set from class code (${classSet(cls)||'none'})`)));const info=h('div');
+ const fill=()=>{const U=S.units[usel.value];lsel.innerHTML='';info.innerHTML='';if(!U)return;U.lessons.forEach((L,i)=>lsel.append(h('option',{value:i,selected:U.code===C.unit&&i===C.next},`${L.id} ${L.title}`)));if(U.code!==C.unit)lsel.value=0;showInfo()};
+ const showInfo=()=>{info.innerHTML='';const U=S.units[usel.value];if(!U)return;const b=blockSow(c.key,cls);const set=+ssel.value||classSet(cls);const idx=b&&b.unit===U.code&&b.idx.length?b.idx:[+lsel.value];info.append(h('h3',{},b&&b.idx.length?(b.taught?'Taught in this lesson':'Planned for this lesson'):'Next lesson'),...idx.map(i=>lessonPanel(U,U.lessons[i],set)))};
+ usel.onchange=fill;lsel.onchange=showInfo;ssel.onchange=showInfo;
+ modal(`Scheme of work · ${cls}`,h('div',{},h('label',{},'Unit'),usel,h('label',{},'Next lesson to teach'),lsel,h('label',{},'Resources for'),ssel,h('p',{class:'small muted'},'Classbook plans one scheme lesson per timetabled period (two in a double) from here, and asks at the end of each lesson how far you got.'),info),
+  {actions:[{label:'Save',cls:'pri',fn:()=>{if(!usel.value){delete S.sow[cls]}else S.sow[cls]={unit:usel.value,next:+lsel.value||0,set:+ssel.value||0};SOWV++;save('sow');render()}}]});fill()}
+// end-of-lesson: how far did you get?
+function sowEol(c,redraw){const C=S.sow[c.cls];const L=lessonRec(c.key,c.cls);if(!C||!S.units[C.unit])return'';const U=S.units[C.unit];
+ const rec=L.sow;const planned=rec?null:(sowPlans()[c.key]||{}).idx;const from=rec?rec.from:C.next;const plan=rec?[...rec.done,...(rec.planned||[]).filter(i=>!rec.done.includes(i))]:(planned&&planned.length?planned:[C.next].filter(i=>i<U.lessons.length));
+ if(!plan.length)return h('div',{class:'muted'},`${U.code} is finished. Choose the next unit from the lesson’s scheme of work button.`);
+ const latest=!rec||C.next===rec.from+rec.done.length;const choose=k=>{if(!latest){toast('A later lesson has already been recorded');return}L.sow={unit:U.code,from,done:plan.slice(0,k),planned:plan,at:new Date().toISOString()};C.next=from+k;SOWV++;save('lessons','sow');redraw()};
+ const cur=rec?rec.done.length:-1;
+ return h('div',{},h('div',{class:'row',style:{flexWrap:'wrap'}},h('button',{class:'chip'+(cur===0?' on':''),onclick:()=>choose(0)},`Didn’t finish ${U.lessons[plan[0]].id}`),...plan.map((i,k)=>h('button',{class:'chip'+(cur===k+1?' on':''),onclick:()=>choose(k+1)},`Finished ${U.lessons[i].id} ${U.lessons[i].title}`))),
+  rec?null:h('div',{class:'small muted'},'Not recorded yet — if you skip this, the next lesson carries on from here.'))}
 
 /* ---------- retention (GDPR) ---------- */
 function purgeLeavers(){const cut=ymd(addDays(new Date(),-S.settings.retentionDays));let n=0;for(const p of Object.values(S.pupils)){if(p.archived&&p.leftOn&&p.leftOn<cut){const id=p.id;delete S.pupils[id];S.comments=S.comments.filter(c=>c.pid!==id);delete S.sw[id];S.reminders=S.reminders.filter(r=>r.pid!==id);for(const l of Object.values(S.lessons))delete l.eff[id];for(const mb of Object.values(S.markbook))for(const c of Object.values(mb.cells))delete c[id];for(const s of Object.values(S.seating))for(const[k,v]of Object.entries(s.seats))if(v===id)delete s.seats[k];n++}}if(n)saveAll();purgeTodos();return n}
