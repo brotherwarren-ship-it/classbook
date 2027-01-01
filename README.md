@@ -27,6 +27,23 @@ same repository, replacing the old ones. Next time you open the app it picks up 
 Each backup records its data-format version, and newer app versions convert older data automatically.
 Always save a backup before an update, just in case.
 
+## Schemes of work (from 3.8.0)
+The KS4 schemes arrive in one file, `Classbook-schemes.json`. Keep it in OneDrive. **Do not upload it to this public repository.**
+- First time: ⚙ → Schemes of work → Choose the schemes file, and pick it from OneDrive.
+- After an update: replace the file in OneDrive, then tap Check for scheme updates. Classbook lists what changed.
+- Class progress, notes and accepted kit lists are kept. A kit list that no longer matches the scheme is flagged, not replaced.
+- A copy of the file in the sync folder (e.g. Documents/Classbook) also works.
+
+## Trips, closures and swapped lessons (from 3.10.0)
+- Tap the date at the top of a day on the Week or Req tab (or "Not happening…" in a lesson) and tick the lessons that won't run, or choose
+  "The whole day", with a last day for longer closures. Later lessons move along. Classbook lists what moved and what to check, with Undo.
+- Kit already on a sent requisition shows as AMENDED. Print requests and homework dates are pointed out, never changed for you.
+- "Teach a different lesson" puts another lesson in this slot, or something that isn't in the scheme. The lesson you skip comes next.
+
+## Changes for next time (from 3.10.0)
+Tap "Change for next time" under a lesson in the scheme, or in End of lesson. The notes belong to the scheme's lesson, not the class, and stay
+when the schemes file is updated. On the laptop desk, copy or save the list, then tick notes off once the lesson is changed. Don't name pupils.
+
 ## Adding features in a chat
 Attach the current index.html to the chat — never a backup or Arbor file, as those hold pupil data.
 
@@ -37,10 +54,20 @@ updates itself and converts your data automatically (data format v1 → v2).
 ## Daily routine (no wifi at school)
 - Morning: tap ☀ (school day mode). Optional: ⌚ Send today's reminders to your phone (Quick Share).
   On the phone, save the file to "My calendar (phone)" so it stays off the cloud. Your Galaxy Watch buzzes from it.
-- End of day: ⚙ → Save backup. Copy the .json to the laptop by USB.
-- Laptop: open Classbook → ⚙ → Open laptop desk view (or add #desk to the address). Open the file, copy
-  homework into Teams web, tick Posted, Save return file. Nothing is kept on the laptop.
-- Copy the return file and the latest Arbor export to the tablet. ⚙ → Bring in a file from the laptop.
+- End of day: ⚙ → Save backup. Copy the .json to the laptop by USB, as a safe copy.
+
+## Requisitions and printing on the laptop (from 3.9.0)
+The tablet keeps the real data. The laptop works on a small copy held in memory, then sends back what changed.
+1. Tablet: Req → Send to laptop. Share it by Bluetooth or Quick Share, or save it and use USB. The file has class
+   codes, kit lists, schemes and class sizes, but no pupil names, marks or notes.
+2. Laptop: ⚙ → Open laptop desk (or add #desk to the address) and choose the file.
+3. Requisitions: record any lesson it asks about, accept or edit the suggestions, Print week, Mark as sent.
+   A kit list over 8 lines prints on its own sheet, and the grid says "See attached sheet 1". Change the limit in ⚙,
+   or choose for one lesson when you open it. The sheet's look is set by REQ_LAYOUT near "the printed requisition".
+   Where a practical has versions (A, B or C), open the lesson and choose one: only that kit is ordered.
+4. Printing: tick the lessons, Copy and open email, Ctrl+V, send it, then "I've sent it". Add classes with no scheme by hand.
+5. Finish → Save return file. On the tablet: ⚙ → Bring in a file from the laptop.
+The reprographics address is typed in Printing settings and stays on the device. Never put it in these files.
 
 ## Desk buddy Bluetooth protocol (v1)
 Device name starts with "Classbook". Service 7a1c0001-5c1a-4b9e-9a3e-c1a55b00c001.
