@@ -35,7 +35,7 @@ The KS4 schemes arrive in one file, `Classbook-schemes.json`. Keep it in OneDriv
 - A copy of the file in the sync folder (e.g. Documents/Classbook) also works.
 
 ## Trips, closures and swapped lessons (from 3.10.0)
-- Tap the date at the top of a day on the Week or Req tab (or "Not happening…" in a lesson) and tick the lessons that won't run, or choose
+- Tap the date at the top of a day on the Week or Req tab (or "Cancel lesson…" in a lesson) and tick the lessons that won't run, or choose
   "The whole day", with a last day for longer closures. Later lessons move along. Classbook lists what moved and what to check, with Undo.
 - Kit already on a sent requisition shows as AMENDED. Print requests and homework dates are pointed out, never changed for you.
 - "Teach a different lesson" puts another lesson in this slot, or something that isn't in the scheme. The lesson you skip comes next.
