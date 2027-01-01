@@ -124,7 +124,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 <script>
 'use strict';
 /* ===== Classbook — Phase 1. Zero dependencies. Data lives only in this browser (IndexedDB). ===== */
-const APP_VERSION='3.10.2';
+const APP_VERSION='3.10.3';
 const SCHEMA=5; // bump + add a MIGRATIONS entry whenever the stored data shape changes
 
 /* ---------- helpers ---------- */
@@ -817,6 +817,10 @@ function reqSheetHtml(mon,opt={}){const blocks=weekBlocks(mon);const am=new Set(
  return`<!doctype html><html><head><meta charset="utf-8"><title>Requisition w/c ${mon}</title><style>${css}</style></head><body><div id="grid"><table>${rows}</table>${foot}</div>${mine.map(x=>`<section class="sheet">${sheetInner(x)}</section>`).join('')}</body></html>`}
 // keep the week on one landscape page: make the text a little smaller until it fits
 function fitGrid(d){const g=d.getElementById('grid');if(!g)return;const max=190*96/25.4;let f=REQ_LAYOUT.font;while(f>REQ_LAYOUT.smallest&&g.offsetHeight>max){f-=.5;g.style.fontSize=f+'pt';if(f<9)g.querySelectorAll('tr.p').forEach(r=>{r.style.height='auto'})}}
+// one lesson: a suggested list is accepted first, so the sheet is never blank and the requisition matches what was printed
+function printOne(mon,b){const has=()=>((S.lessons[b.key]||{}).kit||'').trim();let added=false;if(!has()&&sowKitSuggestion(b.key,b.cls)){acceptKit(b.key,b.cls);added=true;render()}
+ if(!has()&&!weekSheets(mon).some(x=>x.key===b.key)){toast(`No kit list for ${b.cls} yet, so there is nothing to print. Tap the lesson to add one.`,5000);return}
+ printHtml(reqSheetHtml(mon,{key:b.key}));if(added)toast(`The suggested kit list for ${b.cls} was accepted and is on this week’s requisition`,4000)}
 function printWeek(mon){const todo=weekBlocks(mon).filter(b=>b.cls&&!((S.lessons[b.key]||{}).kit||'').trim()&&sowKitSuggestion(b.key,b.cls));const out=()=>{const n=weekSheets(mon).length;printHtml(reqSheetHtml(mon));if(n)toast(`The week’s grid, then ${n} attached sheet${n===1?'':'s'}`,4000)};
  if(!todo.length){out();return}
  modal('Before you print',h('p',{},`${todo.length} suggested kit list${todo.length===1?' has':'s have'} not been accepted: ${todo.map(b=>`${b.cls} ${fmtDay(b.c.d)} ${b.c.label}`).join(', ')}.`),{actions:[{label:'Print without them',fn:()=>{out()}},{label:'Accept and print',cls:'pri',fn:()=>{todo.forEach(b=>acceptKit(b.key,b.cls));render();out()}}]})}
@@ -863,7 +867,7 @@ function viewReq(m){const mon=R.week||reqDefaultWeek();const ws=parseYmd(mon);co
   g.append(h('div',{class:'ws tap',role:'button',tabindex:0,'aria-label':`Requisition for ${b.cls}, ${fmtDay(b.c.d)} ${b.c.label}`,onkeydown:e=>{if(e.key==='Enter'&&e.target===e.currentTarget)reqLesson(b.c)},onclick:e=>{if(!e.target.closest('button,input'))reqLesson(b.c)},style:{gridColumn:col,gridRow:`${row} / span ${span}`,'--yc':YC[yearOf(b.cls)]||'var(--p3)',justifyContent:'flex-start',gap:'4px'}},
    h('div',{class:'row',style:{width:'100%',gap:'4px'}},h('b',{},b.cls),room,am.has(b.key)?h('span',{class:'badge',style:{background:'var(--warn)',color:'#111'}},'amended'):null),
    pp?h('div',{class:'small muted'},'Paper: '+pp):null,attachOn(L)?h('div',{class:'small',style:{color:'var(--ok)'}},'📎 Prints as “'+REQ_LAYOUT.attach+'”'):null,lab&&!sg?h('div',{class:'small',style:{color:'var(--ac)'}},'📘 '+lab):null,kn?h('div',{class:'small note'},kn):null,ask?h('div',{class:'small note'},'Tap to choose the version: '+bsw.idx.flatMap(i=>S.units[bsw.unit].lessons[i].opts||[]).map(o=>o[0]).join(', ')):null,sg?sgBox:ta,
-   h('div',{class:'row',style:{gap:'4px'}},h('button',{style:{minHeight:'40px'},onclick:()=>reuseDialog(b.cls,(k,add)=>{L.kit=add&&L.kit?L.kit+'\n'+k:k;if(!add)delete L.kitSrc;save('lessons');render()})},'Reuse'),h('button',{class:'ghost',style:{minHeight:'40px'},onclick:()=>printHtml(reqSheetHtml(mon,{key:b.key}))},'Print'))))}
+   h('div',{class:'row',style:{gap:'4px'}},h('button',{style:{minHeight:'40px'},onclick:()=>reuseDialog(b.cls,(k,add)=>{L.kit=add&&L.kit?L.kit+'\n'+k:k;if(!add)delete L.kitSrc;save('lessons');render()})},'Reuse'),h('button',{class:'ghost',style:{minHeight:'40px'},onclick:()=>printOne(mon,b)},'Print'))))}
  m.append(g)}
 
 /* weekly deadline reminder: Thursday 15:45 for next week's sheet */
