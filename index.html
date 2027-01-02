@@ -124,7 +124,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 <script>
 'use strict';
 /* ===== Classbook — Phase 1. Zero dependencies. Data lives only in this browser (IndexedDB). ===== */
-const APP_VERSION='3.11.1';
+const APP_VERSION='3.11.2';
 const SCHEMA=5; // bump + add a MIGRATIONS entry whenever the stored data shape changes
 
 /* ---------- helpers ---------- */
@@ -1158,7 +1158,8 @@ function reqLesson(c){const b=blockSow(c.key,c.cls);const U=b&&S.units[b.unit];c
    S.sow[c.cls]&&!(b&&b.taught)?h('button',{class:'ghost',onclick:shut(()=>swapDialog(c))},'Teach a different lesson'):null,h('button',{class:'ghost',onclick:shut(()=>offDialog(c.d,c.key))},'Cancel lesson…'),
    DESK?null:h('button',{class:'ghost',onclick:shut(()=>go({view:'lesson',date:c.date,n:c.first.n}))},'Seating plan')),
   h('div',{class:'row',style:{marginTop:'8px'}},h('span',{class:'muted small'},'When printed'),asel,note)),
-  {actions:[{label:'Save',cls:'pri',fn:()=>{const v=ta.value.trim();if(!v)delete L.kitSrc;L.kit=v;if(asel.value)L.attach=asel.value==='1';else delete L.attach;save('lessons');render()}}],onclose:()=>{if(R.view==='req')render()}});d.classList.add('wide');ta.oninput=say;say();return d}
+  {actions:[{label:'Save',cls:'pri',fn:()=>{const v=ta.value.trim();if(!v)delete L.kitSrc;L.kit=v;if(asel.value)L.attach=asel.value==='1';else delete L.attach;save('lessons');render()}}],onclose:()=>{if(R.view==='req')render()}});d.classList.add('wide');ta.oninput=say;say();
+ const sv=d.lastElementChild.querySelector('.pri');sv.title='Ctrl + Enter';d.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.repeat){e.preventDefault();sv.click()}});return d}
 function kitSheetHtml(c,b){return sheetsDoc([{cls:c.cls,c,L:S.lessons[c.key]||{},b}],'Kit '+c.cls)}
 // --- dialogs ---
 function sowChip(c){const C=S.sow[c.cls];const b=blockSow(c.key,c.cls);const U=C&&S.units[C.unit];
