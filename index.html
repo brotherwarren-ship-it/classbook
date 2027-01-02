@@ -124,7 +124,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 <script>
 'use strict';
 /* ===== Classbook — Phase 1. Zero dependencies. Data lives only in this browser (IndexedDB). ===== */
-const APP_VERSION='3.10.3';
+const APP_VERSION='3.11.0';
 const SCHEMA=5; // bump + add a MIGRATIONS entry whenever the stored data shape changes
 
 /* ---------- helpers ---------- */
@@ -409,17 +409,22 @@ function pupilPanel(pid,c,tab='overview'){const p=P(pid);if(!p)return;const body
     h('label',{},'Note'),h('textarea',{oninput:e=>{rec.note=e.target.value;save('sw')}},rec.note||''))}
   if(cur==='scores'){const rows=[];for(const cl of p.classes){const mb=S.markbook[cl];if(!mb)continue;mb.cols.forEach(col=>{const v=mb.cells[col.id]?.[pid];rows.push({cl,col,v})})}rows.sort((a,b)=>a.col.date<b.col.date?1:-1);
    sec.append(h('div',{class:'card'},kv('Target',p.target||'—')),h('div',{class:'list card'},rows.length?rows.map(r=>h('div',{class:'row'},h('span',{class:'grow'},`${r.col.name} · ${r.cl} · ${r.col.date}`),h('b',{},r.v==null||r.v===''?'—':r.col.type==='score'?`${r.v}/${r.col.max}`:r.v))):h('div',{class:'muted'},'No marks yet — add them in Marks.')))}
-  if(cur==='rem'){sec.append(h('button',{class:'pri',onclick:()=>reminderDialog({pid,cls:c&&c.cls},draw)},'+ Reminder'),h('div',{class:'card',style:{marginTop:'10px'}},remList(S.reminders.filter(r=>r.pid===pid&&!r.done),draw)))}
+  if(cur==='rem'){sec.append(quickEnd({pid},()=>'',draw)||'',h('button',{class:'pri',onclick:()=>reminderDialog({pid,cls:c&&c.cls},draw)},'+ Reminder'),h('div',{class:'card',style:{marginTop:'10px'}},remList(S.reminders.filter(r=>r.pid===pid&&!r.done),draw)))}
  };draw()}
 const kv=(k,v)=>h('div',{class:'row',style:{padding:'4px 0'}},h('span',{class:'muted',style:{width:'140px'}},k),h('b',{class:'grow'},v));
 function effortSummary(eh){const v=eh.filter(x=>x.v>0);if(!v.length)return'Only absences recorded';const avg=a=>a.reduce((s,x)=>s+x.v,0)/a.length;const a10=avg(v.slice(0,10));const prev=v.slice(10,20);const tr=prev.length?(a10-avg(prev)>.25?' ↑':a10-avg(prev)<-.25?' ↓':' →'):'';const cnt=[5,4,3,2,1].map(k=>`${EFFORT[k]} ${v.filter(x=>x.v===k).length}`).join(' · ');return`Average ${EFFORT[Math.round(a10)]} (${a10.toFixed(1)}/5)${tr} over last ${Math.min(10,v.length)} — ${cnt}`}
 function editBank(){const t=h('textarea',{style:{minHeight:'220px'}},S.commentBank.join('\n'));modal('Comment bank (one per line)',t,{actions:[{label:'Save',cls:'pri',fn:()=>{S.commentBank=t.value.split('\n').map(s=>s.trim()).filter(Boolean);save('commentBank')}}]})}
 
 /* ---------- REMINDERS ---------- */
+// during a lesson with this pupil or class: 5 minutes before it ends, or the end itself when less than that is left. Doubles count as one lesson.
+function lessonEndOption(ctx){const now=new Date();const sl=daySlots(midnight(now));const i=sl.findIndex(s=>s.type==='period'&&s.cls&&s.start<=now&&now<s.end);if(i<0)return null;const cls=sl[i].cls,p=ctx.pid&&P(ctx.pid);if(!(p?p.classes.includes(cls):ctx.cls===cls))return null;
+ const end=blockOf(sl,i).last.end,early=new Date(+end-300000),soon=early<=now;return{cls,when:soon?end:early,label:soon?'End of this lesson':'End of this lesson −5 min',detail:`${cls} · ${hm(soon?end:early)}${soon?'':', 5 minutes before the end'}`}}
+function quickEnd(ctx,text,done){const o=lessonEndOption(ctx);return o?h('button',{class:'pri',style:{width:'100%',textAlign:'left',marginBottom:'12px'},onclick:()=>{const x=lessonEndOption(ctx);if(!x){toast('That lesson has finished. Choose another time.');return}addRem({...ctx,cls:x.cls},text(),x.when,x.label);done()}},h('b',{},'🔔 Remind me at the end of this lesson'),h('div',{class:'small'},o.detail)):null}
 function reminderDialog(ctx,after){const p=ctx.pid&&P(ctx.pid);const t=h('textarea',{placeholder:'What do you need to remember?',style:{minHeight:'80px'}});
- const body=h('div',{},p?h('div',{class:'muted'},`About ${pname(p)}`):ctx.cls?h('div',{class:'muted'},`For ${ctx.cls}`):null,t,h('div',{class:'row',style:{margin:'8px 0'}},REM_TEXT.map(s=>h('button',{class:'chip',onclick:()=>{t.value=(t.value?t.value+' ':'')+s}},s))),h('h3',{},'When?'));
+ const quick=quickEnd(ctx,()=>t.value,()=>{d.close();after&&after()});
+ const body=h('div',{},quick,p?h('div',{class:'muted'},`About ${pname(p)}`):ctx.cls?h('div',{class:'muted'},`For ${ctx.cls}`):null,t,h('div',{class:'row',style:{margin:'8px 0'}},REM_TEXT.map(s=>h('button',{class:'chip',onclick:()=>{t.value=(t.value?t.value+' ':'')+s}},s))),h('h3',{},'When?'));
  const d=modal('New reminder',body);
- const opts=timingOptions(ctx);
+ const opts=timingOptions(ctx).filter(o=>!quick||o.key!=='eol');
  body.append(h('div',{class:'list'},opts.map(o=>h('div',{class:'row'},h('button',{class:'grow',style:{textAlign:'left'},onclick:()=>{addRem(ctx,t.value,o.when,o.label);d.close();after&&after()}},h('b',{},o.label),h('div',{class:'small muted'},o.detail))))),
   h('h3',{},'Or pick a time'),h('div',{class:'row'},h('input',{type:'datetime-local',id:'rdt',style:{flex:1}}),h('button',{class:'pri',onclick:()=>{const v=$('#rdt',d).value;if(!v)return;addRem(ctx,t.value,new Date(v),'Custom');d.close();after&&after()}},'Set')));
  if(!opts.length)body.append(h('p',{class:'small muted'},'No school periods in the next four weeks, so only a custom time is available.'))}
