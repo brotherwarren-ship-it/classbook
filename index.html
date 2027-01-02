@@ -124,7 +124,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 <script>
 'use strict';
 /* ===== Classbook — Phase 1. Zero dependencies. Data lives only in this browser (IndexedDB). ===== */
-const APP_VERSION='3.11.0';
+const APP_VERSION='3.11.1';
 const SCHEMA=5; // bump + add a MIGRATIONS entry whenever the stored data shape changes
 
 /* ---------- helpers ---------- */
@@ -813,7 +813,8 @@ function reqSheetHtml(mon,opt={}){const blocks=weekBlocks(mon);const am=new Set(
  const one=opt.key&&blocks.find(x=>x.key===opt.key);if(opt.key&&!one)return sheetsDoc([],'Requisition');
  const mine=sheets.filter(x=>opt.key?x.key===opt.key:days.includes(x.day));
  if(one)return sheetsDoc(mine.length?mine:[{cls:one.cls,c:one.c,L:S.lessons[one.key]||{}}],'Requisition '+one.cls);
- const css=`@page{size:A4 landscape;margin:8mm}@page sheet{size:A4 portrait;margin:12mm}body{font-family:Arial,sans-serif;margin:0;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}#grid{font-size:${REQ_LAYOUT.font}pt}#grid table{width:100%;border-collapse:collapse;table-layout:fixed;border:2px solid #000}#grid th,#grid td{border:1px solid #000;vertical-align:top;padding:0}#grid th{background:${REQ_LAYOUT.head};font-size:1.1em;padding:7px 3px}#grid td.pn,#grid th.t{width:42px;text-align:center;font-weight:bold}#grid td.pn{background:${REQ_LAYOUT.side}}.h{border-bottom:1px solid #000;padding:1px 4px;font-weight:bold}.k{white-space:pre-wrap;overflow-wrap:anywhere;text-align:center;padding:2px 4px}.am{background:#000;color:#fff;padding:0 3px;font-size:.8em}#grid td.off{color:#555;text-align:center;vertical-align:middle;background:#eee}.foot{font-size:8pt;color:#555;margin-top:3px}tr.p{height:${Math.floor(168/pn.length)}mm}.sheet{page:sheet;break-before:page}${SHEET_CSS}`;
+ // every page of one print job is landscape: printers set to one page shape stretch any page of the other shape to fit
+ const css=`@page{size:A4 landscape;margin:8mm}body{font-family:Arial,sans-serif;margin:0;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}#grid{font-size:${REQ_LAYOUT.font}pt}#grid table{width:100%;border-collapse:collapse;table-layout:fixed;border:2px solid #000}#grid th,#grid td{border:1px solid #000;vertical-align:top;padding:0}#grid th{background:${REQ_LAYOUT.head};font-size:1.1em;padding:7px 3px}#grid td.pn,#grid th.t{width:42px;text-align:center;font-weight:bold}#grid td.pn{background:${REQ_LAYOUT.side}}.h{border-bottom:1px solid #000;padding:1px 4px;font-weight:bold}.k{white-space:pre-wrap;overflow-wrap:anywhere;text-align:center;padding:2px 4px}.am{background:#000;color:#fff;padding:0 3px;font-size:.8em}#grid td.off{color:#555;text-align:center;vertical-align:middle;background:#eee}.foot{font-size:8pt;color:#555;margin-top:3px}tr.p{height:${Math.floor(168/pn.length)}mm}.sheet{break-before:page}${SHEET_CSS}`;
  let rows=`<tr><th class="t">${escH(S.settings.teacher)}</th>${days.map(i=>`<th>${escH(longDay(addDays(parseYmd(mon),i)))}</th>`).join('')}</tr>`;
  for(const n of pn){rows+=`<tr class="p"><td class="pn">${n}</td>`;for(const i of days){const date=ymd(addDays(parseYmd(mon),i));const closed=blocks.find(b=>b.day===i&&b.closed);
    if(closed){if(n===pn[0])rows+=`<td class="off" rowspan="${pn.length}">${escH(closed.closed)}${[...am].some(k=>k.startsWith(date+'|'))?'<br><span class="am">AMENDED</span><br>No kit needed':''}</td>`;continue}
